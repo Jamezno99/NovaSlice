@@ -452,8 +452,8 @@ void AppConfig::set_defaults()
 //#endif
 
 #ifdef SUPPORT_DARK_MODE
-    if (get("dark_color_mode").empty())
-        set("dark_color_mode", "0");
+    // NovaSlice always runs in its deep blue theme, the dark mode; code that reads the setting sees that too.
+    set("dark_color_mode", "1");
 #endif
 
 //#ifdef SUPPORT_SYS_MENU

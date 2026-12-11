@@ -1,6 +1,6 @@
 /* Just use required code instead loading multiple files for best performance */
 :root {--bg-color: #FFFFFF}
-:root[data-orca-theme="dark"] {--bg-color: #2D2D31}
+:root[data-orca-theme="dark"] {--bg-color: #101C33}
 
 @keyframes rotate {
     from {
@@ -52,5 +52,5 @@ body
 {
 	font-size: 15px;
 	font-weight: 700;
-	color: #009688;
+	color: #1F9D55;
 }

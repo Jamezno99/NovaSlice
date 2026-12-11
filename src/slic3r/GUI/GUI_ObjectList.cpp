@@ -167,13 +167,13 @@ public:
     }
     virtual void DrawFocusRect(        wxWindow *win, wxDC& dc, const wxRect& rect, int flags = 0) override
     {   // ORCA draw focus rectangle to improve consistency between platforms
-        dc.SetPen(  StateColor::darkModeColorFor(wxColour("#009688")));
+        dc.SetPen(  StateColor::darkModeColorFor(wxColour("#1F9D55")));
         dc.DrawRectangle(rect);
     }
     virtual void DrawTreeItemButton(   wxWindow *win, wxDC& dc, const wxRect& rect, int flags = 0) override
     {   // ORCA draw custom triangle to improve consistency between platforms
-        dc.SetPen(  StateColor::darkModeColorFor(wxColour("#7C8282")));
-        dc.SetBrush(StateColor::darkModeColorFor(wxColour("#7C8282")));
+        dc.SetPen(  StateColor::darkModeColorFor(wxColour("#7F92B3")));
+        dc.SetBrush(StateColor::darkModeColorFor(wxColour("#7F92B3")));
         bool expanded = (flags == wxCONTROL_EXPANDED || flags == (wxCONTROL_CURRENT | wxCONTROL_EXPANDED));
         wxRect r = rect;
         // stretch rectangle depends on orientation

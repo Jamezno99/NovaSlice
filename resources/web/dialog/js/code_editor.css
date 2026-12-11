@@ -8,7 +8,7 @@
   --code-fg: var(--orca-fg, #262e30);
   --code-muted: var(--orca-muted, #6b7478);
   --code-rule: var(--border, #dcdfe1);
-  --code-accent: var(--orca-accent, #009688);
+  --code-accent: var(--orca-accent, #1F9D55);
   --code-accent-tint: var(--plugin-source-mine-bg, rgba(0, 150, 136, 0.12));
   --code-gutter: #f6f7f8;
   --code-selection: rgba(0, 150, 136, 0.22);
@@ -27,13 +27,13 @@
 :root[data-orca-theme="dark"] {
   --code-gutter: #28282c;
   --code-selection: rgba(0, 150, 136, 0.35);
-  --code-key: #4db6ac;
+  --code-key: #4cc27e;
   --code-string: #d9a35f;
   --code-number: #b79af0;
   --code-punct: #7f858b;
   --code-comment: #858a90;
   --code-keyword: #7cb4f0;
-  --code-builtin: #4db6ac;
+  --code-builtin: #4cc27e;
   --code-pop-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 

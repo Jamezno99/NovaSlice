@@ -455,7 +455,7 @@ void update_dark_ui(wxWindow* window)
 #else
     bool is_dark = false;
 #endif
-    //window->SetBackgroundColour(is_dark ? wxColour(43,  43,  43)  : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW));
+    //window->SetBackgroundColour(is_dark ? wxColour(16, 28, 51)  : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW));
     //window->SetForegroundColour(is_dark ? wxColour(250, 250, 250) : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
 }
 #endif

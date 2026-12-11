@@ -305,7 +305,7 @@ private:
         dc.SetBackground(wxBrush(GetParent() ? GetParent()->GetBackgroundColour() : *wxWHITE));
         dc.Clear();
  
-        wxColour textCol = StateColor::darkModeColorFor(m_hovered ? "#26A69A" : "#363636");
+        wxColour textCol = StateColor::darkModeColorFor(m_hovered ? "#27B363" : "#363636");
  
         dc.SetTextForeground(textCol);
         dc.SetFont(m_font);
@@ -1106,6 +1106,10 @@ wxBoxSizer* PreferencesDialog::create_item_darkmode(wxString title,wxString tool
     checkbox->SetToolTip(tip);
     checkbox->SetName(param);
     m_dark_mode_ckeckbox = checkbox;
+    // NovaSlice: always its deep blue theme.
+    checkbox->SetValue(true);
+    checkbox->Disable();
+    checkbox->SetToolTip(_L("NovaSlice always uses its deep blue theme."));
 
     m_sizer->Add(checkbox, 0, wxALIGN_CENTER);
 
@@ -1437,7 +1441,7 @@ void PreferencesDialog::update_mcp_status(const std::string &note)
     else
         m_mcp_status_timer.Stop();
 
-    const wxColour dot = serving                       ? wxColour("#26A69A") :
+    const wxColour dot = serving                       ? wxColour("#27B363") :
                          held                          ? wxColour("#6B6B6B") :
                          !shown_note.empty() || enabled ? wxColour("#FF6F00") :
                                                           wxColour("#6B6B6B");

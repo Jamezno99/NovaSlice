@@ -38,8 +38,8 @@ constexpr int kStrokeUnselected = 2;
 constexpr int kStrokeSelected   = 4;
 
 // Light-mode design tokens. Resolved through StateColor::darkModeColorFor()
-// at paint time so the editor follows the app theme (#EEEEEE -> #4C4C55, #6B6B6B ->
-// #818183, #262E30 -> #EFEFF0, #ACACAC -> #65656A, *wxWHITE -> #2D2D31). Don't read these
+// at paint time so the editor follows the app theme (#EEEEEE -> #22355A, #6B6B6B ->
+// #7F92B3, #262E30 -> #EFEFF0, #ACACAC -> #4A6290, *wxWHITE -> #101C33). Don't read these
 // directly in paint; always go through the resolved locals declared at the top of on_paint().
 const wxColour kGridColor   (238, 238, 238);   // #EEEEEE grey 300
 const wxColour kAxisColor   (107, 107, 107);   // #6B6B6B grey 700
