@@ -105,6 +105,11 @@ constexpr std::array<ShortcutInfo, size_t(Shortcut::Count)> shortcut_table = {{
     REPEATING(RotateSelectionLeft,  "rotate_selection_left",  L("Rotate selection 45 degrees counterclockwise"), PLATER, { WXK_PAGEUP }),
     REPEATING(RotateSelectionRight, "rotate_selection_right", L("Rotate selection 45 degrees clockwise"),        PLATER, { WXK_PAGEDOWN }),
 
+    // Plates
+    // Ctrl added to the selection rotation keys; in Preview they open the plate as its thumbnail does.
+    SHORTCUT(NextPlate,         "next_plate",         L("Go to the next plate"),                                 CANVAS, { WXK_PAGEDOWN, CTRL }),
+    SHORTCUT(PreviousPlate,     "previous_plate",     L("Go to the previous plate"),                             CANVAS, { WXK_PAGEUP, CTRL }),
+
     // Gizmos
     SHORTCUT(GizmoMove,         "gizmo_move",         L("Gizmo move"),                                           PLATER, { 'M' }),
     SHORTCUT(GizmoRotate,       "gizmo_rotate",       L("Gizmo rotate"),                                         PLATER, { 'R' }),
@@ -183,6 +188,7 @@ constexpr std::array<ShortcutInfo, size_t(Shortcut::Count)> shortcut_table = {{
     // Not Ctrl+Shift+R, which ReloadFromDisk holds in the Plater context. Ctrl+Alt would be AltGr on the
     // Windows layouts that type with it.
     SHORTCUT(ToggleRunScript,   "toggle_run_script",  L("Show or hide the Run Script panel"),                    GLOBAL, { 'T', CTRL_SHIFT }),
+    SHORTCUT(ToggleModelLibrary, "toggle_model_library", L("Show or hide the Model Library"),                     GLOBAL, { 'L', CTRL }),
     SHORTCUT(Quit,              "quit",               L("Quit"),                                                 GLOBAL, { 'Q', CTRL }),
 
     // Speed Dial
@@ -208,6 +214,7 @@ constexpr std::array<SectionInfo, size_t(ShortcutSection::Count)> section_table 
     { Shortcut::Undo,            L("Editing") },
     { Shortcut::AddInstance,     L("Objects") },
     { Shortcut::Arrange,         L("Placement") },
+    { Shortcut::NextPlate,       L("Plates") },
     { Shortcut::GizmoMove,       L("Gizmos") },
     { Shortcut::GoToLayer,       L("Sliders") },
     { Shortcut::PaintToolCircle, L("Painting tools") },

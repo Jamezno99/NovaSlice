@@ -1793,6 +1793,8 @@ private:
     void _render_imgui_select_plate_toolbar();
     // Prepare: picks the plate to show while the inactive ones are hidden.
     void _render_plate_switcher();
+    void _on_preview_plate_clicked(int i);
+    void _step_plate(int delta);
     void _render_assemble_view_toolbar() const;
     void _render_return_toolbar() const;
     void _render_canvas_toolbar();

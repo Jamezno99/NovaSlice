@@ -36,6 +36,8 @@ enum class Shortcut : uint8_t {
     // Placement
     Arrange, ArrangePlate, Orient, OrientPlate,
     MoveSelectionLeft, MoveSelectionRight, MoveSelectionUp, MoveSelectionDown, RotateSelectionLeft, RotateSelectionRight,
+    // Plates
+    NextPlate, PreviousPlate,
     // Gizmos
     GizmoMove, GizmoRotate, GizmoScale, GizmoFlatten, GizmoCut, GizmoMeshBoolean, GizmoFdmSupports, GizmoSeam, GizmoFuzzySkin,
     GizmoMmuSegmentation, GizmoEmboss, GizmoMeasure, GizmoAssembly, GizmoBrimEars, GizmoDisplacement,
@@ -53,7 +55,7 @@ enum class Shortcut : uint8_t {
     GoToDesign,
 #endif
     GoToPrepare, GoToPreview, GoToDevice, GoToMultiDevice, GoToProject, GoToCalibration, TabNext, TabPrevious, ReloadDevicePage, KeyboardShortcuts,
-    ToggleRunScript, Quit,
+    ToggleRunScript, ToggleModelLibrary, Quit,
     // Speed Dial
     SpeedDial,
     Count
@@ -74,7 +76,7 @@ struct ShortcutInfo
 
 // Headings of the shortcuts dialog, in listing order.
 enum class ShortcutSection : uint8_t {
-    Project, SlicingAndPrinting, Selection, Editing, Objects, Placement, Gizmos, Sliders, PaintingTools, Camera, Display, Application, SpeedDial,
+    Project, SlicingAndPrinting, Selection, Editing, Objects, Placement, Plates, Gizmos, Sliders, PaintingTools, Camera, Display, Application, SpeedDial,
     Count
 };
 

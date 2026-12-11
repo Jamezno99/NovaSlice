@@ -246,6 +246,29 @@ TEST_CASE("Run Script toggles from anywhere with Ctrl+Shift+T", "[Shortcuts]")
     CHECK(shortcut_section(Shortcut::ToggleRunScript) == ShortcutSection::Application);
 }
 
+TEST_CASE("Model Library toggles from anywhere with Ctrl+L", "[Shortcuts]")
+{
+    const ShortcutInfo& info = shortcut_info(Shortcut::ToggleModelLibrary);
+    CHECK(std::string(info.key) == "toggle_model_library");
+    CHECK(info.contexts == context_bit(ShortcutContext::Global));
+    CHECK(info.default_chord == KeyChord{'L', wxMOD_CONTROL});
+    CHECK(shortcut_section(Shortcut::ToggleModelLibrary) == ShortcutSection::Application);
+}
+
+TEST_CASE("Ctrl+Page Up and Ctrl+Page Down step through the plates on both canvases", "[Shortcuts]")
+{
+    ShortcutRegistry registry;
+    for (ShortcutContext context : {ShortcutContext::Plater, ShortcutContext::Preview}) {
+        CHECK(registry.lookup(context, KeyChord{WXK_PAGEDOWN, wxMOD_CONTROL}) == Shortcut::NextPlate);
+        CHECK(registry.lookup(context, KeyChord{WXK_PAGEUP, wxMOD_CONTROL}) == Shortcut::PreviousPlate);
+    }
+    // Without Ctrl the keys still rotate the selection.
+    CHECK(registry.lookup(ShortcutContext::Plater, KeyChord{WXK_PAGEUP}) == Shortcut::RotateSelectionLeft);
+    CHECK_FALSE(shortcut_info(Shortcut::NextPlate).repeatable);
+    CHECK(shortcut_section(Shortcut::NextPlate) == ShortcutSection::Plates);
+    CHECK(std::string(section_name(ShortcutSection::Plates)) == "Plates");
+}
+
 TEST_CASE("Default bindings never collide inside a context", "[Shortcuts]")
 {
     ShortcutRegistry registry;

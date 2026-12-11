@@ -5026,6 +5026,8 @@ bool GLCanvas3D::handle_shortcut(const KeyChord& chord)
     case Shortcut::OrientPlate:  post_event(SimpleEvent(EVT_GLCANVAS_ORIENT_PARTPLATE)); break;
     case Shortcut::RotateSelectionLeft:  rotate_selection(0.25 * M_PI); break;
     case Shortcut::RotateSelectionRight: rotate_selection(-0.25 * M_PI); break;
+    case Shortcut::NextPlate:     _step_plate(+1); break;
+    case Shortcut::PreviousPlate: _step_plate(-1); break;
     case Shortcut::MoveSelectionLeft:  move_selection(-Vec3d::UnitX()); break;
     case Shortcut::MoveSelectionRight: move_selection(Vec3d::UnitX()); break;
     case Shortcut::MoveSelectionUp:    move_selection(Vec3d::UnitY()); break;
@@ -11876,44 +11878,8 @@ void GLCanvas3D::_render_imgui_select_plate_toolbar()
         else
             ImGui::PushStyleColor(ImGuiCol_Border, is_plate_hovered ? button_hover : ImVec4(.0f, .0f, .0f, .0f));
 
-        if(ImGui::Button("##invisible_button", button_size)){
-            // ORCA switch back to prepare tab when clicked failed plates
-            if (!is_empty && item->slice_state == IMToolbarItem::SliceState::SLICE_FAILED){
-                if (m_canvas != nullptr && !wxGetApp().is_closing()) {
-                    m_canvas->CallAfter([this, i]() {
-                        auto& app = wxGetApp();
-                        if (!app.is_closing()){
-                            auto* plater = app.plater();
-                            if (plater){
-                                plater->select_view_3D("3D"); // ensure its in 3D view
-                                plater->select_plate(i);
-                                zoom_to_bed();
-                                auto* view3d_canvas = plater->get_view3D_canvas3D();
-                                if(view3d_canvas){
-                                    view3d_canvas->get_gizmos_manager().reset_all_states(); // close all gizmos
-                                    view3d_canvas->reload_scene(true);
-                                }
-                                app.mainframe->select_tab(TAB_ID_PREPARE);
-                            }
-                        }
-                    });
-                }
-            }
-            else if (m_process && !m_process->running()) {
-                all_plates_stats_item->selected = false;
-                bool was_active = item->selected;
-                item->selected = true;
-                // begin to slicing plate
-                if (item->slice_state != IMToolbarItem::SliceState::SLICED)
-                    wxGetApp().plater()->update(true, true);
-                wxCommandEvent* evt = new wxCommandEvent(EVT_GLTOOLBAR_SELECT_SLICED_PLATE);
-                // ORCA dont reset viewing angle if item was active and non sliced to allow making comparisons on parameter changes
-                if(!was_active || (was_active && item->slice_state == IMToolbarItem::SliceState::SLICED)) 
-                    evt->SetExtraLong(1); // 1 = skip zooming plate
-                evt->SetInt(i);
-                wxQueueEvent(wxGetApp().plater(), evt);
-            }
-        }
+        if (ImGui::Button("##invisible_button", button_size))
+            _on_preview_plate_clicked(i);
         ImGui::PopStyleColor(4);
         ImGui::PopStyleVar();
 
@@ -11988,6 +11954,81 @@ void GLCanvas3D::_render_imgui_select_plate_toolbar()
     m_sel_plate_toolbar.is_display_scrollbar = plate_toolbar_keeps_scrollbar(show_scroll, scrollbar_size);
 
     imgui.end();
+}
+
+// Selects plate i in Preview, as a click on its thumbnail does: a plate that failed to slice opens
+// in Prepare, any other is sliced if needed and shown.
+void GLCanvas3D::_on_preview_plate_clicked(int i)
+{
+    IMToolbarItem* item                  = m_sel_plate_toolbar.m_items[i];
+    IMToolbarItem* all_plates_stats_item = m_sel_plate_toolbar.m_all_plates_stats_item;
+    const bool     is_empty              = wxGetApp().plater()->get_partplate_list().get_plate(i)->empty();
+
+    // ORCA switch back to prepare tab when clicked failed plates
+    if (!is_empty && item->slice_state == IMToolbarItem::SliceState::SLICE_FAILED){
+        if (m_canvas != nullptr && !wxGetApp().is_closing()) {
+            m_canvas->CallAfter([this, i]() {
+                auto& app = wxGetApp();
+                if (!app.is_closing()){
+                    auto* plater = app.plater();
+                    if (plater){
+                        plater->select_view_3D("3D"); // ensure its in 3D view
+                        plater->select_plate(i);
+                        zoom_to_bed();
+                        auto* view3d_canvas = plater->get_view3D_canvas3D();
+                        if(view3d_canvas){
+                            view3d_canvas->get_gizmos_manager().reset_all_states(); // close all gizmos
+                            view3d_canvas->reload_scene(true);
+                        }
+                        app.mainframe->select_tab(TAB_ID_PREPARE);
+                    }
+                }
+            });
+        }
+    }
+    else if (m_process && !m_process->running()) {
+        all_plates_stats_item->selected = false;
+        bool was_active = item->selected;
+        item->selected = true;
+        // begin to slicing plate
+        if (item->slice_state != IMToolbarItem::SliceState::SLICED)
+            wxGetApp().plater()->update(true, true);
+        wxCommandEvent* evt = new wxCommandEvent(EVT_GLTOOLBAR_SELECT_SLICED_PLATE);
+        // ORCA dont reset viewing angle if item was active and non sliced to allow making comparisons on parameter changes
+        if(!was_active || (was_active && item->slice_state == IMToolbarItem::SliceState::SLICED)) 
+            evt->SetExtraLong(1); // 1 = skip zooming plate
+        evt->SetInt(i);
+        wxQueueEvent(wxGetApp().plater(), evt);
+    }
+}
+
+// Moves to the plate delta steps from the current one, wrapping past the first and last.
+void GLCanvas3D::_step_plate(int delta)
+{
+    Plater* plater = wxGetApp().plater();
+    if (plater == nullptr || m_gizmos.is_running())
+        return;
+    PartPlateList& plate_list = plater->get_partplate_list();
+    const int      count      = plate_list.get_plate_count();
+    if (count < 2)
+        return;
+    const int target = ((plate_list.get_curr_plate_index() + delta) % count + count) % count;
+    if (m_canvas_type == CanvasPreview) {
+        // Only while the plate thumbnails are on screen, and they match the plates.
+        if (m_sel_plate_toolbar.is_enabled() && int(m_sel_plate_toolbar.m_items.size()) == count)
+            _on_preview_plate_clicked(target);
+    } else if (m_canvas_type == CanvasView3D) {
+        // As a click on the plate switcher does, then frames the plate: with many plates, orbiting and
+        // zooming from a view of another plate is what loses the person.
+        plater->CallAfter([target]() {
+            Plater* plater = wxGetApp().plater();
+            plater->select_plate(target);
+            plater->deselect_all();
+            if (GLCanvas3D* canvas = plater->get_view3D_canvas3D())
+                canvas->zoom_to_plate(target);
+        });
+    }
+    m_dirty = true;
 }
 
 void GLCanvas3D::_render_plate_switcher()

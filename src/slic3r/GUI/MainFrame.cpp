@@ -93,6 +93,7 @@
 #include "RecordingIndicator.hpp"
 #include "ActionReplayDialog.hpp"
 #include "AgentActivityPanel.hpp"
+#include "ModelLibraryPanel.hpp"
 #include "RunScriptPanel.hpp"
 #include "CodeEditorWindow.hpp"
 #include "NativeCommands.hpp"
@@ -952,6 +953,7 @@ bool MainFrame::handle_global_shortcut(const KeyChord& chord)
         return false;
     case Shortcut::PrintHostQueue: m_printhost_queue_dlg->Show(); break;
     case Shortcut::ToggleRunScript: wxGetApp().run_script_panel().toggle(); break;
+    case Shortcut::ToggleModelLibrary: ModelLibrary::instance().toggle(); break;
     case Shortcut::SpeedDial:
         if (!wxGetApp().app_config->get_bool("enable_speed_dial") || (chord == KeyChord{ WXK_SPACE } && focus_keeps_space(wxWindow::FindFocus())))
             return false;
@@ -1032,7 +1034,8 @@ bool MainFrame::handle_canvas_edit_shortcut(const KeyChord& chord, bool repeat)
         return false;
     GLCanvas3D* const canvas = m_plater->get_current_canvas3D();
     wxWindow* const   focus  = wxWindow::FindFocus();
-    if (canvas == nullptr || focus == canvas->get_wxglcanvas() || focus_is_text_field(focus) || m_plater->sidebar().IsDescendant(focus))
+    if (canvas == nullptr || focus == canvas->get_wxglcanvas() || focus_is_text_field(focus) || m_plater->sidebar().IsDescendant(focus) ||
+        ModelLibrary::instance().owns_focus(focus))
         return false;
     switch (wxGetApp().shortcuts().lookup(ShortcutContext::Plater, chord).value_or(Shortcut::Count)) {
     case Shortcut::Cut:
@@ -3728,6 +3731,11 @@ void MainFrame::init_menubar_as_editor()
             },
             []() { return wxGetApp().app_config->get("show_imex_toolhead_boxes") != "false"; },
             this);
+
+        append_shortcut_check_item(viewMenu, Shortcut::ToggleModelLibrary, _L("Model Library"),
+            _L("Show or hide the Model Library, which browses a folder of your models"),
+            [](wxCommandEvent&) { ModelLibrary::instance().toggle(); }, []() { return true; },
+            []() { return ModelLibrary::instance().on_screen(); });
 
         append_menu_check_item(
             viewMenu, wxID_ANY, _L("Agent Activity"), _L("Show or hide the Agent Activity pane, which lists what automation does in the app"),
