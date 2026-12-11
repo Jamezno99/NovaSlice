@@ -4,6 +4,7 @@
 #include "GUI_App.hpp"
 #include "I18N.hpp"
 #include "MainFrame.hpp"
+#include "MakerWorldBrowser.hpp"
 #include "Plater.hpp"
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Format/OBJ.hpp"
@@ -489,6 +490,9 @@ public:
     explicit ModelLibraryPane(wxWindow* parent);
     ~ModelLibraryPane() override;
 
+    // Shows `path`'s folder again when it is the one on screen, and no search is.
+    void refresh_if_showing(const fs::path& folder);
+
 private:
     void set_root(const fs::path& root);
     void rebuild_tree(const fs::path& select);
@@ -508,6 +512,7 @@ private:
 
     wxButton*         m_folder_btn  = nullptr;
     wxButton*         m_refresh_btn = nullptr;
+    wxButton*         m_makerworld_btn = nullptr;
     wxStaticText*     m_root_label  = nullptr;
     wxSearchCtrl*     m_search      = nullptr;
     wxSplitterWindow* m_splitter    = nullptr;
@@ -537,8 +542,11 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     m_refresh_btn = new wxButton(this, wxID_ANY, _L("Refresh"));
     m_folder_btn->SetToolTip(_L("Choose the folder that holds your models"));
     m_refresh_btn->SetToolTip(_L("Read the folders again, for models added or changed outside Orca Slicer"));
+    m_makerworld_btn = new wxButton(this, wxID_ANY, _L("MakerWorld"));
+    m_makerworld_btn->SetToolTip(_L("Browse MakerWorld; models you open there are saved in this library's MakerWorld folder"));
     top->Add(m_folder_btn, 0, wxRIGHT, FromDIP(4));
-    top->Add(m_refresh_btn, 0);
+    top->Add(m_refresh_btn, 0, wxRIGHT, FromDIP(4));
+    top->Add(m_makerworld_btn, 0);
 
     m_root_label = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_START);
 
@@ -601,6 +609,7 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
         }
     });
     m_add_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { add_to_plate(selected_files()); });
+    m_makerworld_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { show_makerworld_browser(); });
 
     m_search->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { m_search_timer.StartOnce(300); });
     m_search->Bind(wxEVT_SEARCHCTRL_SEARCH_BTN, [this](wxCommandEvent&) { run_search(); });
@@ -651,6 +660,19 @@ ModelLibraryPane::~ModelLibraryPane()
     m_queue->deliver = nullptr;
     m_queue->cv.notify_all();
     ModelLibrary::instance().pane_destroyed(this);
+}
+
+void ModelLibraryPane::refresh_if_showing(const fs::path& folder)
+{
+    if (!m_search->GetValue().IsEmpty())
+        return;
+    if (folder == m_folder) {
+        show_folder(m_folder);
+        return;
+    }
+    // A new folder under the one on screen (the MakerWorld folder the first time): the tree gets it.
+    if (folder.parent_path() == m_folder || folder == m_root / "MakerWorld")
+        rebuild_tree(m_folder);
 }
 
 void ModelLibraryPane::set_root(const fs::path& root)
@@ -1015,6 +1037,48 @@ void ModelLibrary::set_wanted(bool wanted)
 {
     if (AppConfig* config = wxGetApp().app_config; config != nullptr)
         config->set(CONFIG_SECTION, "open", wanted);
+}
+
+fs::path ModelLibrary::library_root()
+{
+    AppConfig* config = wxGetApp().app_config;
+    if (config == nullptr)
+        return {};
+    const fs::path root = fs::path(config->get(CONFIG_SECTION, "root"));
+    return !root.empty() && directory_exists(root) ? root : fs::path();
+}
+
+bool ModelLibrary::save_downloads()
+{
+    AppConfig* config = wxGetApp().app_config;
+    return config == nullptr || config->get(CONFIG_SECTION, "save_downloads") != "0";
+}
+
+void ModelLibrary::set_save_downloads(bool save)
+{
+    if (AppConfig* config = wxGetApp().app_config; config != nullptr)
+        config->set(CONFIG_SECTION, "save_downloads", save);
+}
+
+fs::path ModelLibrary::download_folder()
+{
+    const fs::path root = library_root();
+    if (root.empty() || !save_downloads())
+        return {};
+    const fs::path folder = root / "MakerWorld";
+    boost::system::error_code ec;
+    fs::create_directories(folder, ec);
+    if (ec || !directory_exists(folder)) {
+        BOOST_LOG_TRIVIAL(warning) << "Model Library: cannot make " << folder.string() << ": " << ec.message();
+        return {};
+    }
+    return folder;
+}
+
+void ModelLibrary::file_added(const fs::path& path)
+{
+    if (m_pane != nullptr)
+        m_pane->refresh_if_showing(path.parent_path());
 }
 
 void ModelLibrary::pane_destroyed(ModelLibraryPane* pane)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <boost/filesystem/path.hpp>
+
 class wxWindow;
 
 namespace Slic3r { namespace GUI {
@@ -32,6 +34,17 @@ public:
     void restore();
     // `focus` is in the pane: Delete and the clipboard keys there must not edit the 3D scene.
     bool owns_focus(const wxWindow* focus) const;
+
+    // The library's folder, or empty when none is chosen or it is gone.
+    static boost::filesystem::path library_root();
+    // Models opened from MakerWorld are saved in the library's MakerWorld folder. On by default.
+    static bool save_downloads();
+    static void set_save_downloads(bool save);
+    // Where a model opened from MakerWorld is saved: the library's MakerWorld folder, made if missing, while saving
+    // downloads there is on; else empty, for the download folder. UI thread.
+    static boost::filesystem::path download_folder();
+    // A model was saved at `path`: the pane shows it if it is showing that folder.
+    void file_added(const boost::filesystem::path& path);
 
 private:
     friend class ModelLibraryPane;

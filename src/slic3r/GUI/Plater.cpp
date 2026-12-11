@@ -212,6 +212,8 @@
 #include "wxExtensions.hpp"
 #include "../Utils/PrintHost.hpp"
 #include "MainFrame.hpp"
+#include "ModelLibraryPanel.hpp"
+#include "ProjectHistory.hpp"
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignPanel.hpp"
 #endif
@@ -17141,8 +17143,11 @@ void Plater::import_model_id(wxString download_info)
     //reset params
     p->project.reset();
 
+    // NovaSlice: the Model Library's MakerWorld folder, when models are saved there; worked out here, on the UI thread.
+    const boost::filesystem::path library_folder = ModelLibrary::download_folder();
+
     /* prepare project and profile */
-    boost::thread import_thread = Slic3r::create_thread([&percent, &cont, &retry_count, &msg, &target_path, &download_ok, download_url, &filename] {
+    boost::thread import_thread = Slic3r::create_thread([&percent, &cont, &retry_count, &msg, &target_path, &download_ok, download_url, &filename, library_folder] {
 
         // Orca: NetworkAgent is not needed and only prevents this from running
 //        NetworkAgent* m_agent = Slic3r::GUI::wxGetApp().getAgent();
@@ -17153,7 +17158,7 @@ void Plater::import_model_id(wxString download_info)
 
         msg = _L("Preparing 3MF file...");
 
-        target_path = fs::path(wxGetApp().app_config->get("download_path"));
+        target_path = library_folder.empty() ? fs::path(wxGetApp().app_config->get("download_path")) : library_folder;
 
         //check file suffix
         wxString extension = fs::path(filename.wx_str()).extension().c_str();
@@ -17302,6 +17307,7 @@ void Plater::import_model_id(wxString download_info)
         // show save new project
         p->set_project_filename(target_path.wstring());
         p->notification_manager->push_import_finished_notification(target_path.string(), target_path.parent_path().string(), false);
+        ModelLibrary::instance().file_added(target_path);
     }
     else {
         if (!msg.empty()) {
@@ -20130,6 +20136,10 @@ int GUI::Plater::close_with_confirm(std::function<bool(bool)> second_check, std:
 
     if (second_check && !second_check(result == wxID_YES)) return wxID_CANCEL;
 
+    // NovaSlice: changes the person chose not to save are kept in Project History, not thrown away.
+    if (result == wxID_NO && ProjectHistory::enabled())
+        keep_copy_in_project_history();
+
     close([this]() {
         model().set_backup_path("");
         up_to_date(true, false);
@@ -20137,6 +20147,30 @@ int GUI::Plater::close_with_confirm(std::function<bool(bool)> second_check, std:
     });
 
     return result;
+}
+
+bool Plater::keep_copy_in_project_history()
+{
+    if (model().objects.empty())
+        return false;
+    const boost::filesystem::path path = ProjectHistory::new_copy_path(get_project_name());
+    if (path.empty())
+        return false;
+    // Silence: the project keeps its own file name and stays unsaved.
+    SaveStrategy strategy = SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Silence;
+    int          result   = -1;
+    try {
+        result = export_3mf(path, strategy);
+    } catch (const std::exception& ex) {
+        BOOST_LOG_TRIVIAL(error) << "Project History: saving " << path.string() << " failed: " << ex.what();
+    }
+    if (result < 0) {
+        BOOST_LOG_TRIVIAL(error) << "Project History: could not save " << path.string();
+        return false;
+    }
+    BOOST_LOG_TRIVIAL(info) << "Project History: kept the unsaved project as " << path.string();
+    ModelLibrary::instance().file_added(path);
+    return true;
 }
 
 //BBS: trigger a restore project event

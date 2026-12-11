@@ -93,7 +93,9 @@
 #include "RecordingIndicator.hpp"
 #include "ActionReplayDialog.hpp"
 #include "AgentActivityPanel.hpp"
+#include "MakerWorldBrowser.hpp"
 #include "ModelLibraryPanel.hpp"
+#include "ProjectHistory.hpp"
 #include "RunScriptPanel.hpp"
 #include "CodeEditorWindow.hpp"
 #include "NativeCommands.hpp"
@@ -3261,6 +3263,21 @@ void MainFrame::init_menubar_as_editor()
 
         Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& evt) { evt.Enable(can_open_project() && (m_recent_projects.GetCount() > 0)); }, recent_projects_submenu->GetId());
 
+        // NovaSlice: Project History, where projects closed without saving are kept.
+        wxMenu* history_menu = new wxMenu();
+        append_menu_item(history_menu, wxID_ANY, _L("Open Project History Folder"),
+            _L("Show the folder where projects closed without saving are kept"),
+            [](wxCommandEvent&) {
+                const boost::filesystem::path folder = ProjectHistory::folder(true);
+                if (!folder.empty())
+                    desktop_open_any_folder(folder.string());
+            }, "", nullptr, []() { return true; }, this);
+        append_menu_check_item(history_menu, wxID_ANY, _L("Keep Projects Closed Without Saving"),
+            _L("When you close a project without saving its changes, save a copy in Project History first"),
+            [](wxCommandEvent&) { ProjectHistory::set_enabled(!ProjectHistory::enabled()); }, this,
+            []() { return true; }, []() { return ProjectHistory::enabled(); }, this);
+        append_submenu(fileMenu, history_menu, wxID_ANY, _L("Project History"), "");
+
         // BBS: close save project
 #ifndef __APPLE__
         append_shortcut_item(fileMenu, Shortcut::SaveProject, true, _L("Save Project"), _L("Save current project to file"),
@@ -3736,6 +3753,9 @@ void MainFrame::init_menubar_as_editor()
             _L("Show or hide the Model Library, which browses a folder of your models"),
             [](wxCommandEvent&) { ModelLibrary::instance().toggle(); }, []() { return true; },
             []() { return ModelLibrary::instance().on_screen(); });
+
+        append_menu_item(viewMenu, wxID_ANY, _L("MakerWorld") + dots, _L("Browse MakerWorld and open models straight into the slicer"),
+            [](wxCommandEvent&) { show_makerworld_browser(); }, "", nullptr, []() { return true; }, this);
 
         append_menu_check_item(
             viewMenu, wxID_ANY, _L("Agent Activity"), _L("Show or hide the Agent Activity pane, which lists what automation does in the app"),
@@ -4846,7 +4866,9 @@ void MainFrame::open_recent_project(size_t file_id, wxString const & filename)
     }
     else
     {
-        MessageDialog msg(this, _L("The project is no longer available."), _L("Error"), wxOK | wxYES_DEFAULT);
+        // NovaSlice: asks, as the file may only be out of reach for now, such as on a drive that is unplugged.
+        MessageDialog msg(this, wxString::Format(_L("The project cannot be found:\n%s\n\nRemove it from the recent projects?"), filename),
+                          _L("Project not found"), wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
         if (msg.ShowModal() == wxID_YES)
         {
             m_recent_projects.RemoveFileFromHistory(file_id);

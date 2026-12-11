@@ -642,8 +642,10 @@ void AppConfig::set_defaults()
         set(SETTING_PROJECT_LOAD_BEHAVIOUR, OPTION_PROJECT_LOAD_BEHAVIOUR_ASK_WHEN_RELEVANT);
     }
 
-    if (get("max_recent_count").empty()) {
-        set("max_recent_count", "18");
+    // NovaSlice: recent projects are kept up to the most the list holds. A config still on OrcaSlicer's default
+    // of 18, which dropped older projects, moves up too; any other count is the person's choice and stays.
+    if (get("max_recent_count").empty() || get("max_recent_count") == "18") {
+        set("max_recent_count", "999");
     }
 
     if (get("recent_models").empty()) {

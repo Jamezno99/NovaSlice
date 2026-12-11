@@ -2335,7 +2335,8 @@ void PreferencesDialog::add_rows_after(wxFlexGridSizer* g_sizer, const Ops::Pref
     } else if (p.key == "associate_step") {
 #ifdef _WIN32
         //// FILES > WebLinks
-        g_sizer->Add(create_item_title(_L("Associate web links to OrcaSlicer")), 1, wxEXPAND);
+        // TRN %s is the application name.
+        g_sizer->Add(create_item_title(wxString::Format(_L("Associate web links to %s"), SLIC3R_APP_FULL_NAME)), 1, wxEXPAND);
 
         auto associate_url_prusa   = create_item_link_association(L"prusaslicer", "Printables.com");
         g_sizer->Add(associate_url_prusa);

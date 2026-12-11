@@ -148,8 +148,12 @@ set(SLIC3R_GUI_SOURCES
     GUI/ActionReplayDialog.hpp
     GUI/AgentActivityPanel.cpp
     GUI/AgentActivityPanel.hpp
+    GUI/MakerWorldBrowser.cpp
+    GUI/MakerWorldBrowser.hpp
     GUI/ModelLibraryPanel.cpp
     GUI/ModelLibraryPanel.hpp
+    GUI/ProjectHistory.cpp
+    GUI/ProjectHistory.hpp
     GUI/NativeCommandMenuItems.hpp
     GUI/NativeCommands.cpp
     GUI/NativeCommands.hpp
