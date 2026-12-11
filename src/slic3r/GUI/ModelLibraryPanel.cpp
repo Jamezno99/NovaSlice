@@ -4,6 +4,7 @@
 #include "GUI_App.hpp"
 #include "I18N.hpp"
 #include "MainFrame.hpp"
+#include "Notebook.hpp"
 #include "MakerWorldBrowser.hpp"
 #include "Plater.hpp"
 #include "libslic3r/AppConfig.hpp"
@@ -519,6 +520,7 @@ private:
     wxTreeCtrl*       m_tree        = nullptr;
     wxListCtrl*       m_list        = nullptr;
     wxStaticText*     m_status      = nullptr;
+    wxStaticText*     m_title       = nullptr;
     wxButton*         m_add_btn     = nullptr;
     wxTimer           m_search_timer;
 
@@ -535,54 +537,67 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL)
     , m_search_timer(this)
 {
-    m_thumb_size = FromDIP(96);
+    // A page of its own: folders and search on the left, the models large on the right.
+    m_thumb_size = FromDIP(128);
+    const int margin = FromDIP(8);
 
-    auto* top = new wxBoxSizer(wxHORIZONTAL);
-    m_folder_btn  = new wxButton(this, wxID_ANY, _L("Choose Folder") + dots);
-    m_refresh_btn = new wxButton(this, wxID_ANY, _L("Refresh"));
+    m_splitter = new wxSplitterWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_NOBORDER);
+    m_splitter->SetMinimumPaneSize(FromDIP(200));
+    m_splitter->SetSashGravity(0.);
+    auto* left  = new wxPanel(m_splitter);
+    auto* right = new wxPanel(m_splitter);
+
+    auto* buttons = new wxBoxSizer(wxHORIZONTAL);
+    m_folder_btn  = new wxButton(left, wxID_ANY, _L("Choose Folder") + dots);
+    m_refresh_btn = new wxButton(left, wxID_ANY, _L("Refresh"));
     m_folder_btn->SetToolTip(_L("Choose the folder that holds your models"));
-    m_refresh_btn->SetToolTip(_L("Read the folders again, for models added or changed outside Orca Slicer"));
-    m_makerworld_btn = new wxButton(this, wxID_ANY, _L("MakerWorld"));
+    m_refresh_btn->SetToolTip(_L("Read the folders again, for models added or changed outside NovaSlice"));
+    buttons->Add(m_folder_btn, 1, wxRIGHT, FromDIP(4));
+    buttons->Add(m_refresh_btn, 0);
+    m_makerworld_btn = new wxButton(left, wxID_ANY, _L("Browse MakerWorld") + dots);
     m_makerworld_btn->SetToolTip(_L("Browse MakerWorld; models you open there are saved in this library's MakerWorld folder"));
-    top->Add(m_folder_btn, 0, wxRIGHT, FromDIP(4));
-    top->Add(m_refresh_btn, 0, wxRIGHT, FromDIP(4));
-    top->Add(m_makerworld_btn, 0);
 
-    m_root_label = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_START);
-
-    m_search = new wxSearchCtrl(this, wxID_ANY);
+    m_root_label = new wxStaticText(left, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_START);
+    m_search = new wxSearchCtrl(left, wxID_ANY);
     m_search->ShowCancelButton(true);
     m_search->SetDescriptiveText(_L("Search all models by name"));
-
-    m_splitter = new wxSplitterWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE | wxSP_3DSASH);
-    m_splitter->SetMinimumPaneSize(FromDIP(60));
-    m_splitter->SetSashGravity(0.3);
-    m_tree = new wxTreeCtrl(m_splitter, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+    m_tree = new wxTreeCtrl(left, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                             wxTR_DEFAULT_STYLE | wxTR_SINGLE | wxTR_NO_LINES | wxBORDER_NONE);
-    m_list = new wxListCtrl(m_splitter, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_ICON | wxLC_AUTOARRANGE | wxBORDER_NONE);
-    m_splitter->SplitHorizontally(m_tree, m_list, FromDIP(180));
+
+    auto* left_sizer = new wxBoxSizer(wxVERTICAL);
+    left_sizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    left_sizer->Add(m_makerworld_btn, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    left_sizer->Add(m_root_label, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    left_sizer->Add(m_search, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    left_sizer->Add(m_tree, 1, wxEXPAND | wxALL, margin);
+    left->SetSizer(left_sizer);
+
+    m_title = new wxStaticText(right, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+    m_title->SetFont(m_title->GetFont().Scaled(1.4f).Bold());
+    m_list = new wxListCtrl(right, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_ICON | wxLC_AUTOARRANGE | wxBORDER_NONE);
 
     auto* bottom = new wxBoxSizer(wxHORIZONTAL);
-    m_status  = new wxStaticText(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
-    m_add_btn = new wxButton(this, wxID_ANY, _L("Add to Plate"));
-    m_add_btn->SetToolTip(_L("Add the selected models to the current plate. You can also double-click a model or drag it onto the 3D view."));
+    m_status  = new wxStaticText(right, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
+    m_add_btn = new wxButton(right, wxID_ANY, _L("Add to Plate"));
+    m_add_btn->SetToolTip(_L("Add the selected models to the current plate, in Prepare. Double-clicking a model does the same."));
     bottom->Add(m_status, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
     bottom->Add(m_add_btn, 0, wxALIGN_CENTER_VERTICAL);
 
-    const int margin = FromDIP(6);
-    auto*     sizer  = new wxBoxSizer(wxVERTICAL);
-    sizer->Add(top, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    sizer->Add(m_root_label, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    sizer->Add(m_search, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    sizer->Add(m_splitter, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
-    sizer->Add(bottom, 0, wxEXPAND | wxALL, margin);
+    auto* right_sizer = new wxBoxSizer(wxVERTICAL);
+    right_sizer->Add(m_title, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin * 2);
+    right_sizer->Add(m_list, 1, wxEXPAND | wxALL, margin);
+    right_sizer->Add(bottom, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, margin * 2);
+    right->SetSizer(right_sizer);
+
+    m_splitter->SplitVertically(left, right, FromDIP(300));
+    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    sizer->Add(m_splitter, 1, wxEXPAND);
     SetSizer(sizer);
 
 #ifdef _MSW_DARK_MODE
     // Built after MainFrame gave the windows their dark colours, so it needs its own.
-    wxGetApp().UpdateDarkUIWin(this);
-    wxGetApp().UpdateDarkUIWin(m_tree);
-    wxGetApp().UpdateDarkUIWin(m_list);
+    for (wxWindow* window : std::initializer_list<wxWindow*>{this, left, right, m_tree, m_list})
+        wxGetApp().UpdateDarkUIWin(window);
 #endif
 
     m_queue            = std::make_shared<ThumbnailQueue>();
@@ -646,8 +661,10 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
         m_root_label->SetLabel(from_path(m_root));
         m_root_label->SetToolTip(from_path(m_root));
         rebuild_tree(folder);
-    } else
+    } else {
+        m_title->SetLabel(_L("Model Library"));
         show_files({}, _L("Choose a folder to browse your models."));
+    }
 }
 
 ModelLibraryPane::~ModelLibraryPane()
@@ -752,6 +769,7 @@ void ModelLibraryPane::show_folder(const fs::path& folder)
 {
     m_folder = folder;
     wxGetApp().app_config->set(CONFIG_SECTION, "folder", m_folder.string());
+    m_title->SetLabel(from_path(m_folder.filename().empty() ? m_folder : m_folder.filename()));
     std::vector<fs::path> files = list_directory(folder, false);
     const size_t          count = files.size();
     show_files(std::move(files), count == 0 ? _L("No models in this folder.") :
@@ -789,6 +807,8 @@ void ModelLibraryPane::run_search()
             found.push_back(path);
     }
     sort_by_name(found);
+    // TRN %s is what the person typed in the search box.
+    m_title->SetLabel(wxString::Format(_L("Models named \"%s\""), m_search->GetValue().Strip(wxString::both)));
     const int count  = int(found.size());
     wxString  status = count == 0 ? _L("No models match the search.") :
                                     wxString::Format(_L_PLURAL("%d match", "%d matches", count), count);
@@ -983,29 +1003,34 @@ ModelLibrary& ModelLibrary::instance()
     return library;
 }
 
+wxWindow* ModelLibrary::create_page(wxWindow* parent)
+{
+    m_pane = new ModelLibraryPane(parent);
+    return m_pane;
+}
+
 void ModelLibrary::toggle()
 {
+    MainFrame* frame = wxGetApp().mainframe;
+    if (frame == nullptr || frame->m_tabpanel == nullptr)
+        return;
     if (on_screen()) {
-        set_wanted(false);
-        if (Plater* plater = wxGetApp().plater(); plater != nullptr && m_pane != nullptr)
-            plater->show_dock_pane(m_pane, false);
+        // Back where the person came from, else to Prepare.
+        const wxString back = m_previous_tab.IsEmpty() || m_previous_tab == TAB_ID_LIBRARY ? wxString(TAB_ID_PREPARE) : m_previous_tab;
+        frame->select_tab(back);
     } else
         show();
 }
 
 void ModelLibrary::show()
 {
-    MainFrame* frame  = wxGetApp().mainframe;
-    Plater*    plater = wxGetApp().plater();
-    if (frame == nullptr || plater == nullptr)
+    MainFrame* frame = wxGetApp().mainframe;
+    if (frame == nullptr || frame->m_tabpanel == nullptr || m_pane == nullptr)
         return;
-    set_wanted(true);
-    if (!frame->is_prepare_or_preview_tab())
-        frame->select_tab(wxString(TAB_ID_PREPARE));
-    if (m_pane == nullptr)
-        build_pane();
-    else
-        plater->show_dock_pane(m_pane, true);
+    const wxString current = frame->m_tabpanel->GetSelectedPageName();
+    if (current != TAB_ID_LIBRARY)
+        m_previous_tab = current;
+    frame->select_tab(wxString(TAB_ID_LIBRARY));
 }
 
 bool ModelLibrary::on_screen() const { return m_pane != nullptr && m_pane->IsShownOnScreen(); }
@@ -1013,30 +1038,6 @@ bool ModelLibrary::on_screen() const { return m_pane != nullptr && m_pane->IsSho
 bool ModelLibrary::owns_focus(const wxWindow* focus) const
 {
     return m_pane != nullptr && focus != nullptr && (focus == m_pane || m_pane->IsDescendant(const_cast<wxWindow*>(focus)));
-}
-
-void ModelLibrary::restore()
-{
-    if (m_pane != nullptr || wxGetApp().plater() == nullptr || wxGetApp().app_config == nullptr ||
-        !wxGetApp().app_config->get_bool(CONFIG_SECTION, "open"))
-        return;
-    build_pane();
-}
-
-void ModelLibrary::build_pane()
-{
-    Plater* plater = wxGetApp().plater();
-    m_pane         = new ModelLibraryPane(plater);
-    // AddPane() leaves the window's visibility alone; the Update() in add_dock_pane() shows it with the pane.
-    m_pane->Hide();
-    plater->add_dock_pane(m_pane, "model_library", _L("Model Library"), "right", wxSize(340, 640),
-                          [] { ModelLibrary::instance().set_wanted(false); }, true);
-}
-
-void ModelLibrary::set_wanted(bool wanted)
-{
-    if (AppConfig* config = wxGetApp().app_config; config != nullptr)
-        config->set(CONFIG_SECTION, "open", wanted);
 }
 
 fs::path ModelLibrary::library_root()

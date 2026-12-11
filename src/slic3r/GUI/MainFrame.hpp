@@ -46,6 +46,7 @@
 #define TAB_ID_DESIGN        "design"
 #endif
 #define TAB_ID_PREPARE       "prepare"
+#define TAB_ID_LIBRARY       "library" // NovaSlice: the Model Library
 #define TAB_ID_PREVIEW       "preview"
 #define TAB_ID_MONITOR       "monitor"
 // Printer-agents mode shows the legacy web page alongside the native Device tab, so it needs an

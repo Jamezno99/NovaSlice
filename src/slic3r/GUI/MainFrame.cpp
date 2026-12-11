@@ -1320,6 +1320,9 @@ void MainFrame::update_layout()
             m_tabpanel->InsertPage(prepare_pos++, TAB_ID_DESIGN, m_design_page, _L("Design"), "tab_design_active");
         }
 #endif
+        // NovaSlice: the Model Library, where a print starts, goes before Prepare.
+        m_tabpanel->InsertPage(prepare_pos++, TAB_ID_LIBRARY, ModelLibrary::instance().create_page(m_tabpanel), _L("Library"),
+                               "tab_library_active");
         m_tabpanel->InsertPage(prepare_pos, TAB_ID_PREPARE, m_plater, _L("Prepare"), "tab_3d_active");
         m_tabpanel->InsertPage(prepare_pos + 1, TAB_ID_PREVIEW, m_plater, _L("Preview"), "tab_preview_active");
         m_main_sizer->Add(m_tabpanel, 1, wxEXPAND | wxTOP, 0);
@@ -3752,7 +3755,7 @@ void MainFrame::init_menubar_as_editor()
             this);
 
         append_shortcut_check_item(viewMenu, Shortcut::ToggleModelLibrary, _L("Model Library"),
-            _L("Show or hide the Model Library, which browses a folder of your models"),
+            _L("Go to the Library tab, which browses a folder of your models, or back to the previous tab"),
             [](wxCommandEvent&) { ModelLibrary::instance().toggle(); }, []() { return true; },
             []() { return ModelLibrary::instance().on_screen(); });
 

@@ -202,7 +202,6 @@
 #include "MainFrame.hpp"
 #include "Plater.hpp"
 #include "AgentActivityPanel.hpp"
-#include "ModelLibraryPanel.hpp"
 #include "RunScriptPanel.hpp"
 #include "GLCanvas3D.hpp"
 #include "EncodedFilament.hpp"
@@ -963,9 +962,6 @@ void GUI_App::post_init()
 
     m_open_method = "double_click";
     bool switch_to_3d = false;
-
-    // The Model Library comes back if it was open when the app last closed.
-    CallAfter([] { ModelLibrary::instance().restore(); });
 
     if (!this->init_params->input_files.empty()) {
 
@@ -5189,7 +5185,6 @@ void GUI_App::recreate_GUI(const wxString &msg_name)
         m_run_script_panel->main_window_rebuilt();
     if (m_agent_activity_panel)
         m_agent_activity_panel->main_window_rebuilt();
-    CallAfter([] { ModelLibrary::instance().restore(); });
 
     BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "recreate_GUI exit";
 }

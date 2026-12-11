@@ -188,7 +188,7 @@ constexpr std::array<ShortcutInfo, size_t(Shortcut::Count)> shortcut_table = {{
     // Not Ctrl+Shift+R, which ReloadFromDisk holds in the Plater context. Ctrl+Alt would be AltGr on the
     // Windows layouts that type with it.
     SHORTCUT(ToggleRunScript,   "toggle_run_script",  L("Show or hide the Run Script panel"),                    GLOBAL, { 'T', CTRL_SHIFT }),
-    SHORTCUT(ToggleModelLibrary, "toggle_model_library", L("Show or hide the Model Library"),                     GLOBAL, { 'L', CTRL }),
+    SHORTCUT(ToggleModelLibrary, "toggle_model_library", L("Go to the Model Library, or back to the previous tab"),                     GLOBAL, { 'L', CTRL }),
     SHORTCUT(Quit,              "quit",               L("Quit"),                                                 GLOBAL, { 'Q', CTRL }),
 
     // Speed Dial
