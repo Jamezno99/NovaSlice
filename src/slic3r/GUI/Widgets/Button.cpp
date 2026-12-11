@@ -138,8 +138,8 @@ END_EVENT_TABLE()
 Button::Button() : paddingSize(10, 8)
 {
     background_color = StateColor(std::make_pair(0xF0F0F1, (int) StateColor::Disabled),
-                                  std::make_pair(0x52c7b8, (int) StateColor::Hovered | StateColor::Checked),
-                                  std::make_pair(0x009688, (int) StateColor::Checked),
+                                  std::make_pair(0x5fd08a, (int) StateColor::Hovered | StateColor::Checked),
+                                  std::make_pair(0x1F9D55, (int) StateColor::Checked),
                                   std::make_pair(*wxLIGHT_GREY, (int) StateColor::Hovered),
                                   std::make_pair(*wxWHITE, (int) StateColor::Normal));
     text_color = StateColor(std::make_pair(*wxLIGHT_GREY, (int) StateColor::Disabled), std::make_pair(*wxBLACK, (int) StateColor::Normal));

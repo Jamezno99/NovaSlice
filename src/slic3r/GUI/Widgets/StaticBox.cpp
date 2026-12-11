@@ -37,6 +37,37 @@ StaticBox::StaticBox()
     border_color = StateColor(
         std::make_pair(0xF0F0F1, (int) StateColor::Disabled),
         std::make_pair(0xCECECE, (int) StateColor::Normal));
+    m_fade_timer.SetOwner(&m_fade_ticks);
+    m_fade_ticks.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+        // Stops on its own clock, so a box that is not painted (hidden) does not keep it ticking.
+        if (m_fade_clock.progress() >= 1.)
+            m_fade_timer.Stop();
+        Refresh();
+    });
+}
+
+wxColour StaticBox::faded_colour(int which, const wxColour& target)
+{
+    namespace Animation = Slic3r::GUI::Animation;
+    Fade& fade = m_fades[which];
+    if (!fade.started || !Animation::enabled() || !IsShownOnScreen()) {
+        // The first paint, and any while animations are off or the box is hidden, shows the colour as it is.
+        fade.from = fade.to = fade.shown = target;
+        fade.started = true;
+        return target;
+    }
+    if (target != fade.to) {
+        // Every colour starts again from where it is, so one restarting the clock does not make another jump.
+        for (Fade& f : m_fades)
+            f.from = f.shown;
+        fade.to = target;
+        m_fade_clock.start(Animation::HOVER_MS);
+        if (!m_fade_timer.IsRunning())
+            m_fade_timer.Start(15);
+    }
+    const double t = m_fade_clock.running() ? Animation::ease_out_cubic(m_fade_clock.progress()) : 1.;
+    fade.shown     = Animation::mix(fade.from, fade.to, t);
+    return fade.shown;
 }
 
 StaticBox::StaticBox(wxWindow* parent,
@@ -223,6 +254,9 @@ void StaticBox::doRender(wxDC& dc)
     wxSize size = GetSize();
     int states = state_handler.states();
     if (background_color2.count() == 0) {
+        // NovaSlice: hover, press and enable changes fade.
+        const wxColour bg     = background_color.count() > 0 ? faded_colour(FadeBackground, background_color.colorForStates(states)) : wxColour();
+        const wxColour border = border_width && border_color.count() > 0 ? faded_colour(FadeBorder, border_color.colorForStates(states)) : wxColour();
         if ((border_width && border_color.count() > 0) || background_color.count() > 0) {
             int topM = top_margin > 0 ? top_margin : 0;
             wxRect rc(0, topM, size.x, size.y - topM);
@@ -239,12 +273,12 @@ void StaticBox::doRender(wxDC& dc)
                 rc.y      += deflate;
                 rc.width  -= deflate * 2;
                 rc.height -= deflate * 2;
-                dc.SetPen(wxPen(border_color.colorForStates(states), border_width, border_style));
+                dc.SetPen(wxPen(border, border_width, border_style));
             } else {
-                dc.SetPen(wxPen(background_color.colorForStates(states)));
+                dc.SetPen(wxPen(bg));
             }
             if (background_color.count() > 0)
-                dc.SetBrush(wxBrush(background_color.colorForStates(states)));
+                dc.SetBrush(wxBrush(bg));
             else
                 dc.SetBrush(wxBrush(GetBackgroundColour()));
             if (radius == 0) {

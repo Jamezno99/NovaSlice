@@ -3,6 +3,8 @@
 
 //#ifdef _WIN32
 
+#include "Animation.hpp"
+#include <functional>
 #include <cstddef>
 #include <initializer_list>
 #include <string>
@@ -217,9 +219,13 @@ public:
         return InsertPage(n, wxString(), page, text, "", bSelect);
     }
 
+    // NovaSlice: the main tab bar cross-fades its pages as the selection changes.
+    void SetCrossfade(bool crossfade) { m_crossfade = crossfade; }
+
     virtual int SetSelection(size_t n) override
     {
-        int ret = DoSetSelection(n, SetSelection_SendEvent);
+        int ret = 0;
+        crossfade_if_changing(n, [this, n, &ret]() { ret = DoSetSelection(n, SetSelection_SendEvent); });
         int new_sel = GetSelection();
         //check the new_sel firstly
         if (new_sel != n) {
@@ -243,8 +249,25 @@ public:
     virtual int ChangeSelection(size_t n) override
     {
         GetBtnsListCtrl()->SetSelection(n);
-        return DoSetSelection(n);
+        int ret = 0;
+        crossfade_if_changing(n, [this, n, &ret]() { ret = DoSetSelection(n); });
+        return ret;
     }
+
+private:
+    // Cross-fades the page area when `n` shows another page; the tab buttons answer at once, outside it.
+    void crossfade_if_changing(size_t n, const std::function<void()>& change)
+    {
+        wxWindow* current = GetCurrentPage();
+        if (m_crossfade && current != nullptr && int(n) != GetSelection())
+            Slic3r::GUI::Animation::crossfade(current, change);
+        else
+            change();
+    }
+
+    bool m_crossfade = false;
+
+public:
 
     // Labels are stored by the custom button list; wx's image-list API is unused — tab icons
     // are set directly on the buttons, either from a resource name or a ready wxBitmap.

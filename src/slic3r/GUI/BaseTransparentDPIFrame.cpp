@@ -30,6 +30,7 @@ BaseTransparentDPIFrame::BaseTransparentDPIFrame(
     , m_timed_disappearance_mode(disappearance_mode)
 {
     // SetBackgroundStyle(wxBackgroundStyle::wxBG_STYLE_TRANSPARENT);
+    Animation::skip_fade_in(this); // NovaSlice: it fades itself
     SetTransparent(m_init_transparent);
     SetBackgroundColour(wxColour(23, 25, 22, 128));
 

@@ -167,6 +167,7 @@ FilamentPickerDialog::FilamentPickerDialog(wxWindow *parent, const wxString& fil
     wxGetApp().UpdateDlgDarkUI(this);
     Layout();
     // Set window transparency
+    Animation::skip_fade_in(this); // NovaSlice: it sets its own transparency
     SetTransparent(255);
     BindEvents();
 

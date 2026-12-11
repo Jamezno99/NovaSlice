@@ -93,6 +93,7 @@
 #include "RecordingIndicator.hpp"
 #include "ActionReplayDialog.hpp"
 #include "AgentActivityPanel.hpp"
+#include "Animation.hpp"
 #include "MakerWorldBrowser.hpp"
 #include "ModelLibraryPanel.hpp"
 #include "ProjectHistory.hpp"
@@ -1591,6 +1592,7 @@ void MainFrame::init_tabpanel() {
     m_tabpanel->SetFont(Slic3r::GUI::wxGetApp().normal_font());
 #endif
     m_tabpanel->Hide();
+    m_tabpanel->SetCrossfade(true); // NovaSlice
     m_settings_dialog.set_tabpanel(m_tabpanel);
 
 #ifdef __WXMSW__
@@ -3753,6 +3755,11 @@ void MainFrame::init_menubar_as_editor()
             _L("Show or hide the Model Library, which browses a folder of your models"),
             [](wxCommandEvent&) { ModelLibrary::instance().toggle(); }, []() { return true; },
             []() { return ModelLibrary::instance().on_screen(); });
+
+        append_menu_check_item(viewMenu, wxID_ANY, _L("Animations"),
+            _L("Glide the camera, fade buttons, windows and tabs, and slide switches"),
+            [](wxCommandEvent&) { Animation::set_enabled(!Animation::enabled()); }, this,
+            []() { return true; }, []() { return Animation::enabled(); }, this);
 
         append_menu_item(viewMenu, wxID_ANY, _L("MakerWorld") + dots, _L("Browse MakerWorld and open models straight into the slicer"),
             [](wxCommandEvent&) { show_makerworld_browser(); }, "", nullptr, []() { return true; }, this);

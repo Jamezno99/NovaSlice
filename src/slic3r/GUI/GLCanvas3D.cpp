@@ -3059,7 +3059,7 @@ void GLCanvas3D::zoom_to_plate(int plate_idx)
 
 void GLCanvas3D::select_view(const std::string& direction)
 {
-    wxGetApp().plater()->get_camera().select_view(direction);
+    _glide_camera([direction]() { wxGetApp().plater()->get_camera().select_view(direction); });
     if (m_canvas != nullptr)
         m_canvas->Refresh();
 }
@@ -3274,6 +3274,9 @@ void GLCanvas3D::_render_frame(bool scene_dirty, bool only_init)
         _resize((unsigned int)cnv_size.get_width(), (unsigned int)cnv_size.get_height());
         camera.requires_zoom_to_volumes = false;
     }
+
+    // NovaSlice: this frame's step of a camera glide.
+    _update_camera_glide();
 
     camera.apply_projection(_max_bounding_box(true, true, true));
 
@@ -5304,6 +5307,8 @@ void GLCanvas3D::on_key(wxKeyEvent& evt)
 
 void GLCanvas3D::on_mouse_wheel(wxMouseEvent& evt)
 {
+    // NovaSlice: the person takes the camera; a glide stops where it is.
+    _stop_camera_glide();
 #ifdef WIN32
     // Try to filter out spurious mouse wheel events comming from 3D mouse.
     if (wxGetApp().plater()->get_mouse3d_controller().process_mouse_wheel())
@@ -5576,6 +5581,10 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
 {
     if (!m_initialized || !_set_current())
         return;
+
+    // NovaSlice: a click or a drag takes the camera; a glide stops where it is.
+    if (evt.ButtonDown() || evt.Dragging())
+        _stop_camera_glide();
 
     // BBS: single snapshot
     Plater::SingleSnapshot single(wxGetApp().plater());
@@ -8958,8 +8967,76 @@ BoundingBoxf3 GLCanvas3D::_max_bounding_box(bool include_gizmos, bool include_be
 
 void GLCanvas3D::_zoom_to_box(const BoundingBoxf3& box, double margin_factor)
 {
-    wxGetApp().plater()->get_camera().zoom_to_box(box, margin_factor);
+    _glide_camera([box, margin_factor]() { wxGetApp().plater()->get_camera().zoom_to_box(box, margin_factor); });
     m_dirty = true;
+}
+
+namespace {
+
+GLCanvas3D::CameraViewSnapshot camera_view_of(Camera& camera)
+{
+    GLCanvas3D::CameraViewSnapshot view;
+    view.target   = camera.get_target();
+    view.distance = std::max(1e-6, (camera.get_position() - view.target).norm());
+    view.rotation = camera.get_view_rotation();
+    view.zoom     = std::max(1e-9, camera.get_zoom());
+    return view;
+}
+
+// The camera's rotation gives its axes: x right, y up, z towards the viewer; it sits `distance` along z.
+void put_camera_view(Camera& camera, const GLCanvas3D::CameraViewSnapshot& view)
+{
+    const Matrix3d axes = view.rotation.normalized().toRotationMatrix();
+    const Vec3d    up   = axes.row(1).transpose();
+    const Vec3d    back = axes.row(2).transpose();
+    camera.look_at(view.target + view.distance * back, view.target, up);
+    camera.set_zoom(view.zoom);
+}
+
+} // namespace
+
+void GLCanvas3D::_glide_camera(const std::function<void()>& jump)
+{
+    Camera& camera = wxGetApp().plater()->get_camera();
+    if (m_in_render || !Animation::enabled() || !_is_shown_on_screen()) {
+        m_camera_glide.clock.stop();
+        jump();
+        return;
+    }
+    // From where the camera is now, mid-glide included.
+    const CameraViewSnapshot from = camera_view_of(camera);
+    jump();
+    const CameraViewSnapshot to = camera_view_of(camera);
+    const bool               same = (from.target - to.target).norm() < 1e-6 && std::abs(from.distance - to.distance) < 1e-6 &&
+                      std::abs(from.zoom - to.zoom) < 1e-9 && from.rotation.angularDistance(to.rotation) < 1e-6;
+    if (same) {
+        m_camera_glide.clock.stop();
+        return;
+    }
+    m_camera_glide.from = from;
+    m_camera_glide.to   = to;
+    put_camera_view(camera, from);
+    m_camera_glide.clock.start(Animation::CAMERA_MS);
+    m_dirty = true;
+    request_extra_frame();
+}
+
+void GLCanvas3D::_update_camera_glide()
+{
+    if (!m_camera_glide.clock.running())
+        return;
+    const double             t    = Animation::ease_out_cubic(m_camera_glide.clock.progress());
+    const CameraViewSnapshot& a   = m_camera_glide.from;
+    const CameraViewSnapshot& b   = m_camera_glide.to;
+    CameraViewSnapshot        view;
+    view.target   = a.target + (b.target - a.target) * t;
+    // Distance and zoom are scales: in even ratios, so a zoom in feels as fast as a zoom out.
+    view.distance = std::exp(std::log(a.distance) + (std::log(b.distance) - std::log(a.distance)) * t);
+    view.zoom     = std::exp(std::log(a.zoom) + (std::log(b.zoom) - std::log(a.zoom)) * t);
+    view.rotation = a.rotation.slerp(t, b.rotation);
+    put_camera_view(wxGetApp().plater()->get_camera(), t >= 1. ? b : view);
+    if (m_camera_glide.clock.running())
+        request_extra_frame();
 }
 
 void GLCanvas3D::_update_camera_zoom(double zoom)

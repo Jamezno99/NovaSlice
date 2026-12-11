@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "Animation.hpp"
 #include "GLToolbar.hpp"
 #include "Event.hpp"
 #include "Selection.hpp"
@@ -1573,6 +1574,27 @@ public:
     void msw_rescale() { m_gcode_viewer.invalidate_legend(); }
 
     void request_extra_frame() { m_extra_frame_requested = true; }
+
+    // NovaSlice: where the camera looks from, as a camera glide moves between two of them.
+    struct CameraViewSnapshot
+    {
+        Vec3d              target   = Vec3d::Zero();
+        double             distance = 1.;
+        Eigen::Quaterniond rotation = Eigen::Quaterniond::Identity();
+        double             zoom     = 1.;
+    };
+
+private:
+    // NovaSlice: a camera glide in progress.
+    struct CameraGlide
+    {
+        Animation::Clock   clock;
+        CameraViewSnapshot from;
+        CameraViewSnapshot to;
+    };
+    CameraGlide m_camera_glide;
+
+public:
     // Stores what the preview draws while dragging ("off", "solid" or "shell") and applies it to this canvas.
     // Inside a frame, call it through CallAfter: switching can upload volumes.
     void apply_preview_reduced_detail_mode(const std::string& mode);
@@ -1696,6 +1718,13 @@ private:
     BoundingBoxf3 _max_bounding_box(bool include_gizmos, bool include_bed_model, bool include_plates) const;
 
     void _zoom_to_box(const BoundingBoxf3& box, double margin_factor = DefaultCameraZoomToBoxMarginFactor);
+    // NovaSlice: runs `jump`, a change of the camera's view, then glides to the new view from the old one over the
+    // next frames instead of showing it at once. Inside a frame, or with animations off, the jump just happens.
+    void _glide_camera(const std::function<void()>& jump);
+    // Puts this frame's step of a glide on the camera, and asks for the next frame while it lasts.
+    void _update_camera_glide();
+    // Stops a glide where it is, as the person takes the camera.
+    void _stop_camera_glide() { m_camera_glide.clock.stop(); }
     void _update_camera_zoom(double zoom);
 
     void _refresh_if_shown_on_screen(bool scene_dirty = true);

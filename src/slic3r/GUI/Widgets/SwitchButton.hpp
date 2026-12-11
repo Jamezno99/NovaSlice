@@ -4,6 +4,8 @@
 #include "../wxExtensions.hpp"
 #include "StateColor.hpp"
 #include "StaticBox.hpp"
+#include "../Animation.hpp"
+#include <wx/timer.h>
 
 #include <cstddef>
 #include <vector>
@@ -54,10 +56,31 @@ public:
 
 private:
 	void update();
+	wxBitmap draw_frame(double pos);
+	void start_slide();
+	void step_slide();
 
 private:
 	ScalableBitmap m_on;
 	ScalableBitmap m_off;
+
+	// NovaSlice: how Rescale() laid out a labelled switch, kept to draw the frames of its slide.
+	struct Layout
+	{
+		int    BS        = 1;
+		wxSize thumbSize;
+		wxSize trackSize;
+		wxSize textSize[2];
+		float  fontScale = 0;
+		wxFont font;
+	};
+	Layout                        m_layout;
+	Slic3r::GUI::Animation::Clock m_slide_clock;
+	double                        m_slide_from = 0.;
+	double                        m_slide_to   = 0.;
+	double                        m_slide_pos  = 0.;
+	wxEvtHandler                  m_slide_ticks;
+	wxTimer                       m_slide_timer;
 
 	wxString labels[2];
     StateColor   text_color;

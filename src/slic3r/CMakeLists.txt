@@ -147,6 +147,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/ActionReplayDialog.cpp
     GUI/ActionReplayDialog.hpp
     GUI/AgentActivityPanel.cpp
+    GUI/Animation.cpp
+    GUI/Animation.hpp
     GUI/AgentActivityPanel.hpp
     GUI/MakerWorldBrowser.cpp
     GUI/MakerWorldBrowser.hpp

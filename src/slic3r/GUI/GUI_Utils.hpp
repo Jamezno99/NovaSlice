@@ -35,6 +35,7 @@
 #include <wx/version.h>
 #include <wx/toplevel.h>
 #include <wx/string.h>
+#include "Animation.hpp"
 #include "Event.hpp"
 #include "libslic3r/Utils.hpp"
 #include "libslic3r/Color.hpp"
@@ -156,6 +157,8 @@ public:
 #endif
         this->CenterOnParent();
         SetupInspectorAccelerator(this);
+        // NovaSlice: dialogs and windows fade in as they open.
+        Slic3r::GUI::Animation::fade_in_when_shown(this);
 #ifdef _WIN32
         update_dark_ui(this);
 #endif

@@ -12,6 +12,9 @@
 #include <wx/peninfobase.h>
 #include <wx/event.h>
 #include <wx/window.h>
+#include <wx/timer.h>
+
+#include "../Animation.hpp"
 
 class StaticBox : public wxWindow
 {
@@ -70,6 +73,12 @@ protected:
     // set the flag in their constructor and call this from Create() and Rescale(); SetCornerRadius() clears it.
     void apply_input_corner_radius();
 
+    // NovaSlice: the colour to paint for `target` now. When the target changes, as the pointer enters, a press
+    // starts or the box is enabled, the colour fades from the one shown to it over Animation::HOVER_MS, the box
+    // repainting itself meanwhile. `which` keeps each fading colour apart: FadeBackground, FadeBorder.
+    enum { FadeBackground = 0, FadeBorder = 1, FadeCount = 2 };
+    wxColour faded_colour(int which, const wxColour& target);
+
 protected:
     double radius;
     bool   input_corner_radius = false;
@@ -81,6 +90,20 @@ protected:
     StateColor   background_color;
     StateColor   background_color2;
     ScalableBitmap badge;
+
+private:
+    struct Fade
+    {
+        wxColour from;
+        wxColour to;
+        wxColour shown;
+        bool     started = false;
+    };
+    Fade                          m_fades[FadeCount];
+    Slic3r::GUI::Animation::Clock m_fade_clock;
+    // Ticks while a fade runs. Owned by its own handler, so a subclass's timer handler never sees its events.
+    wxEvtHandler                  m_fade_ticks;
+    wxTimer                       m_fade_timer;
 
     DECLARE_EVENT_TABLE()
 };

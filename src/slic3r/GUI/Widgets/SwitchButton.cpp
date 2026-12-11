@@ -50,10 +50,13 @@ SwitchButton::SwitchButton(wxWindow* parent, wxWindowID id)
 	, m_off(this, "toggle_off", 16)
     , text_color(std::pair{0xfffffe, (int) StateColor::Checked}, std::pair{0x6B6B6B, (int) StateColor::Normal})
 	, track_color(0xD9D9D9)
-    , thumb_color(std::pair{0x009688, (int) StateColor::Checked}, std::pair{0xD9D9D9, (int) StateColor::Normal})
+    , thumb_color(std::pair{0x1F9D55, (int) StateColor::Checked}, std::pair{0xD9D9D9, (int) StateColor::Normal})
 {
 	SetBackgroundColour(StaticBox::GetParentBackgroundColor(parent));
-	Bind(wxEVT_TOGGLEBUTTON, [this](auto& e) { update(); e.Skip(); });
+	// NovaSlice: a click slides; SetValue() from code shows the new end at once.
+	Bind(wxEVT_TOGGLEBUTTON, [this](auto& e) { start_slide(); e.Skip(); });
+	m_slide_timer.SetOwner(&m_slide_ticks);
+	m_slide_ticks.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { step_slide(); });
 	SetFont(Label::Body_12);
 
 #ifdef __WXGTK__
@@ -98,6 +101,7 @@ void SwitchButton::SetValue(bool value)
 {
     if (value != GetValue()) {
         wxBitmapToggleButton::SetValue(value);
+        m_slide_timer.Stop();
         update();
     }
 }
@@ -122,6 +126,7 @@ bool SwitchButton::MSWCommand(WXUINT param, WXWORD id)
 
 void SwitchButton::Rescale()
 {
+	m_slide_timer.Stop();
 	if (labels[0].IsEmpty()) {
 		m_on.msw_rescale();
 		m_off.msw_rescale();
@@ -130,10 +135,11 @@ void SwitchButton::Rescale()
         wxBitmapToggleButton::SetBackgroundColour(StaticBox::GetParentBackgroundColor(GetParent()));
 #ifdef __WXOSX__
         auto scale = Slic3r::GUI::mac_max_scaling_factor();
-        int BS = (int) scale;
+        m_layout.BS = (int) scale;
 #else
-        constexpr int BS = 1;
+        m_layout.BS = 1;
 #endif
+        const int BS = m_layout.BS;
 		wxSize thumbSize;
 		wxSize trackSize;
 		wxClientDC dc(this);
@@ -165,67 +171,14 @@ void SwitchButton::Rescale()
                 trackSize.x = maxWidth;
 			}
 		}
-		for (int i = 0; i < 2; ++i) {
-			wxMemoryDC memdc(&dc);
-            wxImage image(trackSize);
-#ifndef __WXMSW__ // DrawText doesn't work properly on Windows with Alpha channel
-            image.InitAlpha();
-            memset(image.GetAlpha(), 0, trackSize.GetWidth() * trackSize.GetHeight());
-#endif
-            wxBitmap bmp(std::move(image));
-            memdc.SelectObject(bmp);
-#ifdef __WXMSW__
-            memdc.SetBackground(wxBrush(GetBackgroundColour()));
-            memdc.Clear();
-#endif
-            memdc.SetFont(dc.GetFont());
-#ifdef __WXMSW__
-            const double scale = GetDPIScaleFactor();
-			fontScale = scale;
-#endif
-            if (fontScale) {
-                memdc.SetFont(dc.GetFont().Scaled(fontScale));
-                textSize[0] = memdc.GetTextExtent(labels[0]);
-                textSize[1] = memdc.GetTextExtent(labels[1]);
-			}
-			auto state = i == 0 ? StateColor::Enabled : (StateColor::Checked | StateColor::Enabled);
-            {
-#ifdef __WXMSW__
-				wxGCDC dc2(memdc);
-#else
-                wxDC &dc2(memdc);
-#endif
-				dc2.SetBrush(wxBrush(track_color.colorForStates(state)));
-				dc2.SetPen(wxPen(track_color.colorForStates(state)));
-                dc2.DrawRoundedRectangle(wxRect({0, 0}, trackSize), trackSize.y / 2.0);
-				dc2.SetBrush(wxBrush(thumb_color.colorForStates(StateColor::Checked | StateColor::Enabled)));
-				dc2.SetPen(wxPen(thumb_color.colorForStates(StateColor::Checked | StateColor::Enabled)));
-                dc2.DrawRoundedRectangle(wxRect({ i == 0 ? BS : (trackSize.x - thumbSize.x - BS), BS}, thumbSize), thumbSize.y / 2.0);
-			}
-            memdc.SetTextForeground(text_color.colorForStates(state ^ StateColor::Checked));
-            auto text_y = BS + (thumbSize.y - textSize[0].y) / 2;
-#ifdef __APPLE__
-            if (Slic3r::is_mac_version_15()) {
-                text_y -= FromDIP(2);
-            }
-#endif
-            memdc.DrawText(labels[0], {BS + (thumbSize.x - textSize[0].x) / 2, text_y});
-            memdc.SetTextForeground(text_color2.count() == 0 ? text_color.colorForStates(state) : text_color2.colorForStates(state));
-            auto text_y_1 = BS + (thumbSize.y - textSize[1].y) / 2;
-#ifdef __APPLE__
-            if (Slic3r::is_mac_version_15()) {
-                text_y_1 -= FromDIP(2);
-            }
-#endif
-            memdc.DrawText(labels[1], {trackSize.x - thumbSize.x - BS + (thumbSize.x - textSize[1].x) / 2, text_y_1});
-			memdc.SelectObject(wxNullBitmap);
-#ifdef __WXOSX__
-            bmp = wxBitmap(bmp.ConvertToImage(), -1, scale);
-#elif defined(__WXMSW__)
-            bmp.SetScaleFactor(scale); // ORCA
-#endif
-			(i == 0 ? m_off : m_on).bmp() = bmp;
-		}
+        m_layout.thumbSize   = thumbSize;
+        m_layout.trackSize   = trackSize;
+        m_layout.textSize[0] = textSize[0];
+        m_layout.textSize[1] = textSize[1];
+        m_layout.fontScale   = fontScale;
+        m_layout.font        = dc.GetFont();
+        m_off.bmp()          = draw_frame(0.);
+        m_on.bmp()           = draw_frame(1.);
 	}
 	update();
 #ifdef __WXGTK__
@@ -236,6 +189,115 @@ void SwitchButton::Rescale()
 #else
 	SetSize(m_on.GetBmpSize());
 #endif
+}
+
+// The switch with its thumb `pos` of the way from off (0) to on (1): the frames of the slide, and its two ends.
+wxBitmap SwitchButton::draw_frame(double pos)
+{
+    namespace Animation = Slic3r::GUI::Animation;
+    const int BS        = m_layout.BS;
+    const wxSize thumbSize = m_layout.thumbSize;
+    const wxSize trackSize = m_layout.trackSize;
+    wxSize textSize[2] = {m_layout.textSize[0], m_layout.textSize[1]};
+    float fontScale = m_layout.fontScale;
+    // Colours of the two ends, mixed for the frames between.
+    const int off_state = StateColor::Enabled;
+    const int on_state  = StateColor::Checked | StateColor::Enabled;
+    const wxColour track = Animation::mix(track_color.colorForStates(off_state), track_color.colorForStates(on_state), pos);
+    const wxColour thumb = thumb_color.colorForStates(StateColor::Checked | StateColor::Enabled);
+    const wxColour text0 = Animation::mix(text_color.colorForStates(off_state ^ StateColor::Checked),
+                                          text_color.colorForStates(on_state ^ StateColor::Checked), pos);
+    StateColor& second = text_color2.count() == 0 ? text_color : text_color2;
+    const wxColour text1 = Animation::mix(second.colorForStates(off_state), second.colorForStates(on_state), pos);
+
+    wxClientDC dc(this);
+    wxMemoryDC memdc(&dc);
+    wxImage image(trackSize);
+#ifndef __WXMSW__ // DrawText doesn't work properly on Windows with Alpha channel
+    image.InitAlpha();
+    memset(image.GetAlpha(), 0, trackSize.GetWidth() * trackSize.GetHeight());
+#endif
+    wxBitmap bmp(std::move(image));
+    memdc.SelectObject(bmp);
+#ifdef __WXMSW__
+    memdc.SetBackground(wxBrush(GetBackgroundColour()));
+    memdc.Clear();
+#endif
+    memdc.SetFont(m_layout.font);
+#ifdef __WXMSW__
+    const double scale = GetDPIScaleFactor();
+    fontScale = scale;
+#endif
+    if (fontScale) {
+        memdc.SetFont(m_layout.font.Scaled(fontScale));
+        textSize[0] = memdc.GetTextExtent(labels[0]);
+        textSize[1] = memdc.GetTextExtent(labels[1]);
+    }
+    {
+#ifdef __WXMSW__
+        wxGCDC dc2(memdc);
+#else
+        wxDC &dc2(memdc);
+#endif
+        dc2.SetBrush(wxBrush(track));
+        dc2.SetPen(wxPen(track));
+        dc2.DrawRoundedRectangle(wxRect({0, 0}, trackSize), trackSize.y / 2.0);
+        dc2.SetBrush(wxBrush(thumb));
+        dc2.SetPen(wxPen(thumb));
+        const int thumb_x = BS + (int) std::lround(pos * (trackSize.x - thumbSize.x - 2 * BS));
+        dc2.DrawRoundedRectangle(wxRect({thumb_x, BS}, thumbSize), thumbSize.y / 2.0);
+    }
+    memdc.SetTextForeground(text0);
+    auto text_y = BS + (thumbSize.y - textSize[0].y) / 2;
+#ifdef __APPLE__
+    if (Slic3r::is_mac_version_15()) {
+        text_y -= FromDIP(2);
+    }
+#endif
+    memdc.DrawText(labels[0], {BS + (thumbSize.x - textSize[0].x) / 2, text_y});
+    memdc.SetTextForeground(text1);
+    auto text_y_1 = BS + (thumbSize.y - textSize[1].y) / 2;
+#ifdef __APPLE__
+    if (Slic3r::is_mac_version_15()) {
+        text_y_1 -= FromDIP(2);
+    }
+#endif
+    memdc.DrawText(labels[1], {trackSize.x - thumbSize.x - BS + (thumbSize.x - textSize[1].x) / 2, text_y_1});
+    memdc.SelectObject(wxNullBitmap);
+#ifdef __WXOSX__
+    bmp = wxBitmap(bmp.ConvertToImage(), -1, Slic3r::GUI::mac_max_scaling_factor());
+#elif defined(__WXMSW__)
+    bmp.SetScaleFactor(scale); // ORCA
+#endif
+    return bmp;
+}
+
+// NovaSlice: a click slides the thumb across, drawing the frames between the two ends; anything else shows the end.
+void SwitchButton::start_slide()
+{
+    namespace Animation = Slic3r::GUI::Animation;
+    if (labels[0].IsEmpty() || !Animation::enabled() || !IsShownOnScreen()) {
+        update();
+        return;
+    }
+    m_slide_from = m_slide_timer.IsRunning() ? m_slide_pos : (GetValue() ? 0. : 1.);
+    m_slide_to   = GetValue() ? 1. : 0.;
+    m_slide_clock.start(Animation::TOGGLE_MS);
+    m_slide_timer.Start(15);
+    step_slide();
+}
+
+void SwitchButton::step_slide()
+{
+    namespace Animation = Slic3r::GUI::Animation;
+    const double t = Animation::ease_out_cubic(m_slide_clock.progress());
+    m_slide_pos    = m_slide_from + (m_slide_to - m_slide_from) * t;
+    if (!m_slide_clock.running()) {
+        m_slide_timer.Stop();
+        update();
+        return;
+    }
+    SetBitmap(draw_frame(m_slide_pos));
 }
 
 void SwitchButton::update()
@@ -644,7 +706,7 @@ MultiSwitchButton::MultiSwitchButton(wxWindow *parent, wxWindowID id, const wxPo
     : StaticBox(parent, id, pos, size, style)
     , m_bg_color(StateColor(
           std::make_pair(0xD9D9D9, (int) StateColor::NotChecked),
-          std::make_pair(0x009688, (int) StateColor::Normal)))
+          std::make_pair(0x1F9D55, (int) StateColor::Normal)))
     , m_text_color(StateColor(
           std::make_pair(0x6B6B6B, (int) StateColor::NotChecked),
           std::make_pair(0xFFFFFE, (int) StateColor::Normal)))

@@ -101,6 +101,8 @@ HEX_TABLE = {k.upper(): v for k, v in {**ACCENT_HEX, **DARK_HEX}.items()}
 RGB_TABLE = {**ACCENT_RGB, **DARK_RGB}
 HEX_RE = hex_pattern(HEX_TABLE)
 RGB_RE = rgb_pattern(RGB_TABLE)
+# The same colours as C++ integers, 0x009688; only six digits, so ABGR values like 0xFF889600 are not touched.
+INT_RE = re.compile(r"(?i)\b0x(" + "|".join(k[1:] for k in HEX_TABLE) + r")\b")
 
 
 def theme_text(text, with_rgb):
@@ -122,6 +124,14 @@ def theme_text(text, with_rgb):
             return sep.join(str(v) for v in RGB_TABLE[key])
 
         text = RGB_RE.sub(sub_rgb, text)
+
+        def sub_int(m):
+            nonlocal count
+            count += 1
+            new = HEX_TABLE["#" + m.group(1).upper()][1:]
+            return "0x" + (new.lower() if m.group(1).islower() else new)
+
+        text = INT_RE.sub(sub_int, text)
     return text, count
 
 
