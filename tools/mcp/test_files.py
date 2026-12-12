@@ -32,7 +32,7 @@ HEIGHTMAP = os.path.join(HERE, "tests", "fixtures", "heightmap.png")
 
 # The preferences the checks depend on, each at the baseline's value, a new data folder's: an open that asks nothing
 # about the project's settings, the recent projects, the STEP options dialog and no slice by itself.
-PREFERENCES = {"project_load_behaviour": "ask_when_relevant", "max_recent_count": 18, "recent_models": False,
+PREFERENCES = {"project_load_behaviour": "ask_when_relevant", "max_recent_count": 999, "recent_models": False,
                "enable_step_mesh_setting": True, "auto_slice_after_change": False}
 # A filament preset file no other test writes, imported as a model.
 USER_PLA = "MCP Files PLA"
@@ -41,7 +41,7 @@ USER_PLA_FILE = {"name": USER_PLA, "filament_settings_id": [USER_PLA], "inherits
 NO_GEOMETRY = "The file does not contain any geometry data."
 NEW_PROJECT_QUESTION = "Creating a new project: unsaved changes"
 LOAD_PROJECT_QUESTION = "Load project: unsaved changes"
-SAVE_QUESTION = "Orca Slicer - Save"
+SAVE_QUESTION = "NovaSlice - Save"
 STEP_DIALOG = "STEP file import parameters"
 NEW_PROJECT = "new_project"
 # The undo steps a change of the current plate logs: Plater::select_plate() takes one, and PartPlateList::select_plate()
@@ -574,7 +574,7 @@ class FilesTest:
             reply = self.c.call("project_import", paths=[path])
             self.t.equal(f"{s} {step}: the reply", reply.get("status"), "blocked_by_dialog")
             answer_all(self.c, self.t, f"{s} {step}",
-                       [("Warning", NO_GEOMETRY), ("Orca Slicer error", "Unknown file format")])
+                       [("Warning", NO_GEOMETRY), ("NovaSlice error", "Unknown file format")])
             self.t.refused(f"{s} {step}: the job ends refused", lambda: self.follow(reply, "project_import"),
                            code="nothing_loaded")
             self.names_are(f"{s} {step}", "box")

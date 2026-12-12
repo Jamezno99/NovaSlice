@@ -26,8 +26,16 @@ namespace {
 const char* SECTION = "novaslice";
 }
 
+namespace {
+bool suppressed = false;
+}
+
+void suppress_for_session() { suppressed = true; }
+
 bool enabled()
 {
+    if (suppressed)
+        return false;
 #ifdef _WIN32
     // Settings > Accessibility > Visual effects > Animation effects.
     BOOL client_area_animation = TRUE;

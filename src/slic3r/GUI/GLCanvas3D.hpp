@@ -1593,6 +1593,8 @@ private:
         Animation::Clock   clock;
         CameraViewSnapshot from;
         CameraViewSnapshot to;
+        // The view the glide last gave the camera: a camera found elsewhere was moved by something else, which wins.
+        CameraViewSnapshot shown;
     };
     CameraGlide m_camera_glide;
 

@@ -9043,9 +9043,10 @@ void GLCanvas3D::_glide_camera(const std::function<void()>& jump)
         m_camera_glide.clock.stop();
         return;
     }
-    m_camera_glide.from = from;
-    m_camera_glide.to   = to;
+    m_camera_glide.from  = from;
+    m_camera_glide.to    = to;
     put_camera_view(camera, from);
+    m_camera_glide.shown = camera_view_of(camera);
     m_camera_glide.clock.start(Animation::CAMERA_MS);
     m_dirty = true;
     request_extra_frame();
@@ -9055,6 +9056,18 @@ void GLCanvas3D::_update_camera_glide()
 {
     if (!m_camera_glide.clock.running())
         return;
+    Camera& camera = wxGetApp().plater()->get_camera();
+    {
+        // Moved by something else since the last frame (a key, a command): the glide gives way.
+        const CameraViewSnapshot now   = camera_view_of(camera);
+        const CameraViewSnapshot& last = m_camera_glide.shown;
+        const double             scale = std::max(1.0, last.distance);
+        if ((now.target - last.target).norm() > 1e-6 * scale || std::abs(now.distance - last.distance) > 1e-6 * scale ||
+            std::abs(std::log(now.zoom / last.zoom)) > 1e-6 || now.rotation.angularDistance(last.rotation) > 1e-6) {
+            m_camera_glide.clock.stop();
+            return;
+        }
+    }
     const double             t    = Animation::ease_out_cubic(m_camera_glide.clock.progress());
     const CameraViewSnapshot& a   = m_camera_glide.from;
     const CameraViewSnapshot& b   = m_camera_glide.to;
@@ -9064,7 +9077,8 @@ void GLCanvas3D::_update_camera_glide()
     view.distance = std::exp(std::log(a.distance) + (std::log(b.distance) - std::log(a.distance)) * t);
     view.zoom     = std::exp(std::log(a.zoom) + (std::log(b.zoom) - std::log(a.zoom)) * t);
     view.rotation = a.rotation.slerp(t, b.rotation);
-    put_camera_view(wxGetApp().plater()->get_camera(), t >= 1. ? b : view);
+    put_camera_view(camera, t >= 1. ? b : view);
+    m_camera_glide.shown = camera_view_of(camera);
     if (m_camera_glide.clock.running())
         request_extra_frame();
 }

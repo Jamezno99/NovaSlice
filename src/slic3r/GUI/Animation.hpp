@@ -14,6 +14,9 @@ namespace Slic3r { namespace GUI { namespace Animation {
 // the person turns animations off (View > Animations) or Windows' "Animation effects" setting is off.
 bool enabled();
 void set_enabled(bool enabled);
+// Turns every animation off for the session, whatever the setting: a run driven by --mcp or --run reads the camera
+// and the windows right after each command, which a glide or a fade would leave half done.
+void suppress_for_session();
 
 // The lengths, in milliseconds, so the motion feels like one family.
 constexpr int CAMERA_MS = 280;

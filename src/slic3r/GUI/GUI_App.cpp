@@ -66,6 +66,7 @@
 #include <new>
 #include "libslic3r/Exception.hpp"
 #include "slic3r/GUI/MsgDialog.hpp"
+#include "slic3r/GUI/Animation.hpp"
 #include "slic3r/GUI/NovaSliceUpdater.hpp"
 #include <memory>
 #include "slic3r/GUI/Jobs/UpgradeNetworkJob.hpp"
@@ -3439,6 +3440,9 @@ bool GUI_App::on_init_inner()
     // so an agent can see and answer it; tools that need the main window report not-ready until
     // post_init() has run. A --run alone starts the runtime without the endpoint.
     if (init_params != nullptr) {
+        // NovaSlice: a session driven by automation runs without animations.
+        if (init_params->mcp.enable || !init_params->mcp.run_file.empty())
+            Animation::suppress_for_session();
         if (init_params->mcp.enable || app_config->get_bool("mcp_enabled"))
             open_mcp_endpoint();
         if (!init_params->mcp.run_file.empty())
