@@ -66,6 +66,7 @@
 #include <new>
 #include "libslic3r/Exception.hpp"
 #include "slic3r/GUI/MsgDialog.hpp"
+#include "slic3r/GUI/NovaSliceUpdater.hpp"
 #include <memory>
 #include "slic3r/GUI/Jobs/UpgradeNetworkJob.hpp"
 #include "slic3r/GUI/Jobs/SendJob.hpp"
@@ -6747,6 +6748,10 @@ void maybe_attach_updater_signature(Http& http, const std::string& canonical_que
 
 void GUI_App::check_new_version_sf(bool show_tips, int by_user)
 {
+    // NovaSlice: its updates are its own GitHub releases, not OrcaSlicer's; the check below is OrcaSlicer's.
+    NovaSliceUpdater::check(by_user != 0);
+    return;
+
     AppConfig* app_config = wxGetApp().app_config;
     bool       check_stable_only = app_config->get_bool("check_stable_update_only");
     auto version_check_url = app_config->version_check_url();

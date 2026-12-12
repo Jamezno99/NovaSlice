@@ -1,0 +1,4 @@
+#pragma once
+
+// NovaSlice: written by CMake from NOVASLICE_BUILD_TAG in the environment, which the CI sets. Empty for other builds.
+#define NOVASLICE_BUILD_TAG "@NOVASLICE_BUILD_TAG@"

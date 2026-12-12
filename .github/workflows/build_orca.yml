@@ -44,6 +44,11 @@ jobs:
         with:
           lfs: 'false'
 
+      # NovaSlice: the release tag the app carries, which its updater compares with GitHub's releases.
+      - name: Name the NovaSlice build
+        shell: bash
+        run: echo "NOVASLICE_BUILD_TAG=$(bash scripts/novaslice_build_tag.sh)" >> "$GITHUB_ENV"
+
       - name: load cached deps
         if: ${{ !(runner.os == 'macOS' && inputs.macos-combine-only) }}
         uses: actions/cache@v6

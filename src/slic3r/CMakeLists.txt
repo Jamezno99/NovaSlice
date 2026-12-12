@@ -154,6 +154,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/MakerWorldBrowser.hpp
     GUI/ModelLibraryPanel.cpp
     GUI/ModelLibraryPanel.hpp
+    GUI/NovaSliceUpdater.cpp
+    GUI/NovaSliceUpdater.hpp
     GUI/ProjectHistory.cpp
     GUI/ProjectHistory.hpp
     GUI/NativeCommandMenuItems.hpp
@@ -1082,6 +1084,12 @@ endif()
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/GeneratedConfig.hpp.in
                ${CMAKE_CURRENT_BINARY_DIR}/GeneratedConfig.hpp
+               @ONLY)
+
+# NovaSlice: the release tag of this build, which the updater compares with GitHub's releases. The CI sets it.
+set(NOVASLICE_BUILD_TAG "$ENV{NOVASLICE_BUILD_TAG}")
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/NovaSliceBuild.hpp.in
+               ${CMAKE_CURRENT_BINARY_DIR}/NovaSliceBuild.hpp
                @ONLY)
 
 if (WIN32)

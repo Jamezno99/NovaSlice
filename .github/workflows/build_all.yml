@@ -183,6 +183,27 @@ jobs:
       build-deps-only: ${{ inputs.build-deps-only || false }}
       force-build: ${{ github.event_name == 'schedule' }}
     secrets: inherit
+  # NovaSlice: the Windows installers go on the commit's GitHub release, where the app's updater finds them.
+  publish_windows_release:
+    name: Publish Windows release
+    needs: build_windows
+    if: ${{ !cancelled() && needs.build_windows.result == 'success' && github.event_name != 'pull_request' && github.repository != 'OrcaSlicer/OrcaSlicer' && !inputs.build-deps-only }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: 'false'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: NovaSlice_Windows_V*
+          path: release
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/novaslice_release.sh release/NovaSlice_Windows_Installer_*.exe
   build_macos_arch:
     strategy:
       fail-fast: false
