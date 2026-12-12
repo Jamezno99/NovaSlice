@@ -1,12 +1,12 @@
 name: Build macOS
 
 # NovaSlice: builds only the macOS app (arm64 and x86_64, combined into one
-# universal disk image), for when the other platforms aren't needed. Pushing to
-# the mac-build branch starts it.
+# universal disk image), for when the other platforms aren't needed. A push to
+# feature/novaslice starts it, which reuses that branch's dependency caches.
 on:
   push:
     branches:
-     - mac-build
+     - feature/novaslice
   workflow_dispatch:
 
 concurrency:
