@@ -1,0 +1,33 @@
+name: Build macOS
+
+# NovaSlice: builds only the macOS app (arm64 and x86_64, combined into one
+# universal disk image), for when the other platforms aren't needed.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: build-mac-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build_macos_arch:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ["arm64", "x86_64"]
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: macos-15
+      arch: ${{ matrix.arch }}
+      build-deps-only: false
+    secrets: inherit
+  build_macos_universal:
+    name: Build macOS Universal
+    needs: build_macos_arch
+    if: ${{ !cancelled() && needs.build_macos_arch.result == 'success' }}
+    uses: ./.github/workflows/build_orca.yml
+    with:
+      os: macos-15
+      arch: universal
+      macos-combine-only: true
+    secrets: inherit
