@@ -11,6 +11,8 @@ namespace GUI {
 
 #if __APPLE__
 extern bool mac_dark_mode();
+// NovaSlice: draws the whole app in the dark appearance, whatever the system's setting. macOS 10.14 and later.
+void use_dark_appearance();
 extern double mac_max_scaling_factor();
 extern void set_miniaturizable(void * window);
 void WKWebView_evaluateJavaScript(void * web, wxString const & script, void (*callback)(wxString const &));

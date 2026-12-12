@@ -392,9 +392,10 @@ jobs:
           source ${{ github.workspace }}/scripts/create_dmg.sh
           mkdir -p ${{ github.workspace }}/build/universal/OrcaSlicer_dmg
           rm -rf ${{ github.workspace }}/build/universal/OrcaSlicer_dmg/*
-          cp -R ${{ github.workspace }}/build/universal/OrcaSlicer/OrcaSlicer.app ${{ github.workspace }}/build/universal/OrcaSlicer_dmg/
+          # NovaSlice: the bundle is built as OrcaSlicer.app and named NovaSlice.app in the disk image.
+          cp -R ${{ github.workspace }}/build/universal/OrcaSlicer/OrcaSlicer.app ${{ github.workspace }}/build/universal/OrcaSlicer_dmg/NovaSlice.app
           ln -sfn /Applications ${{ github.workspace }}/build/universal/OrcaSlicer_dmg/Applications
-          create_dmg "OrcaSlicer" ${{ github.workspace }}/build/universal/OrcaSlicer_dmg OrcaSlicer_Mac_universal_${{ env.ver }}.dmg
+          create_dmg "NovaSlice" ${{ github.workspace }}/build/universal/OrcaSlicer_dmg NovaSlice_Mac_universal_${{ env.ver }}.dmg
           
           # Create separate OrcaSlicer_profile_validator DMG if the app exists
           if [ -f "${{ github.workspace }}/build/universal/OrcaSlicer/OrcaSlicer_profile_validator.app/Contents/MacOS/OrcaSlicer_profile_validator" ]; then
@@ -415,8 +416,16 @@ jobs:
             OrcaSlicer_Mac_bundle_arm64_${{ github.sha }}
             OrcaSlicer_Mac_bundle_x86_64_${{ github.sha }}
 
+      # NovaSlice: forks build the unsigned NovaSlice disk image.
       - name: Upload artifacts mac
-        if: runner.os == 'macOS' && inputs.macos-combine-only
+        if: runner.os == 'macOS' && inputs.macos-combine-only && github.repository != 'OrcaSlicer/OrcaSlicer'
+        uses: actions/upload-artifact@v7
+        with:
+          name: NovaSlice_Mac_universal_${{ env.ver }}
+          path: ${{ github.workspace }}/NovaSlice_Mac_universal_${{ env.ver }}.dmg
+
+      - name: Upload artifacts mac (signed)
+        if: runner.os == 'macOS' && inputs.macos-combine-only && github.repository == 'OrcaSlicer/OrcaSlicer'
         uses: actions/upload-artifact@v7
         with:
           name: OrcaSlicer_Mac_universal_${{ env.ver }}

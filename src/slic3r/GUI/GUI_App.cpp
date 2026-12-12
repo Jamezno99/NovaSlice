@@ -3260,6 +3260,8 @@ bool GUI_App::on_init_inner()
     // working after the wxWidgets 3.3.2 upgrade on macOS (#13119).
     register_mac_deep_link_handler();
     pause_window_animations_while_screens_sleep();
+    // NovaSlice: its deep blue theme is the dark mode, whatever the Mac's own appearance.
+    use_dark_appearance();
 #endif
 #if BBL_RELEASE_TO_PUBLIC
     wxLog::SetLogLevel(wxLOG_Message);
@@ -4653,7 +4655,9 @@ bool GUI_App::dark_mode()
     // which allowed setting dark menu bar and dock area, which is
     // is detected as dark mode. We must run on at least 10.14 where the
     // proper dark mode was first introduced.
-    return wxPlatformInfo::Get().CheckOSVersion(10, 14) && mac_dark_mode();
+    // NovaSlice: always its deep blue theme, drawn as the dark mode; use_dark_appearance() turns the app's own
+    // controls dark to match, on macOS 10.14 and later.
+    return wxPlatformInfo::Get().CheckOSVersion(10, 14);
 #else
     // NovaSlice has one look, its deep blue theme, which is drawn as the dark mode.
     return true;

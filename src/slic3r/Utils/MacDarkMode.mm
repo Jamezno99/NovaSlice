@@ -35,6 +35,12 @@ bool mac_dark_mode()
 
 }
 
+void use_dark_appearance()
+{
+    if (@available(macOS 10.14, *))
+        [NSApp setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+}
+
 double mac_max_scaling_factor()
 {
     double scaling = 1.;
@@ -49,9 +55,10 @@ double mac_max_scaling_factor()
     
 void set_miniaturizable(void * window)
 {
-    CGFloat rFloat = 34/255.0;
-    CGFloat gFloat = 34/255.0;
-    CGFloat bFloat = 36/255.0;
+    // NovaSlice: the top bar's deep blue, #0A1427.
+    CGFloat rFloat = 10/255.0;
+    CGFloat gFloat = 20/255.0;
+    CGFloat bFloat = 39/255.0;
     [(NSView*) window window].titlebarAppearsTransparent = true;
     [(NSView*) window window].backgroundColor = [NSColor colorWithCalibratedRed:rFloat green:gFloat blue:bFloat alpha:1.0];
     [(NSView*) window window].styleMask |= NSMiniaturizableWindowMask;
