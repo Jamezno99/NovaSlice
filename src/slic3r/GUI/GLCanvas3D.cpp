@@ -32,6 +32,7 @@
 #include "slic3r/GUI/Camera.hpp"
 #include "slic3r/GUI/GCodeViewer.hpp"
 #include <optional>
+#include <cstdio>
 #include <map>
 #include "slic3r/GUI/GUI_Geometry.hpp"
 #include "libslic3r/PrintBase.hpp"
@@ -5030,6 +5031,12 @@ bool GLCanvas3D::handle_shortcut(const KeyChord& chord)
     case Shortcut::RotateSelectionLeft:  rotate_selection(0.25 * M_PI); break;
     case Shortcut::RotateSelectionRight: rotate_selection(-0.25 * M_PI); break;
     case Shortcut::NextPlate:     _step_plate(+1); break;
+    case Shortcut::RecallView1: case Shortcut::RecallView2: case Shortcut::RecallView3: case Shortcut::RecallView4:
+    case Shortcut::RecallView5: case Shortcut::RecallView6: case Shortcut::RecallView7: case Shortcut::RecallView8:
+    case Shortcut::RecallView9: _recall_camera_view(int(shortcut) - int(Shortcut::RecallView1) + 1); break;
+    case Shortcut::SaveView1: case Shortcut::SaveView2: case Shortcut::SaveView3: case Shortcut::SaveView4:
+    case Shortcut::SaveView5: case Shortcut::SaveView6: case Shortcut::SaveView7: case Shortcut::SaveView8:
+    case Shortcut::SaveView9: _save_camera_view(int(shortcut) - int(Shortcut::SaveView1) + 1); break;
     case Shortcut::PreviousPlate: _step_plate(-1); break;
     case Shortcut::MoveSelectionLeft:  move_selection(-Vec3d::UnitX()); break;
     case Shortcut::MoveSelectionRight: move_selection(Vec3d::UnitX()); break;
@@ -5939,8 +5946,12 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
     }
     else if (evt.LeftDClick()) {
         // switch to object panel if double click on object, otherwise switch to global panel if double click on background
-        if (selected_object_idx >= 0)
+        if (selected_object_idx >= 0) {
             post_event(SimpleEvent(EVT_GLCANVAS_SWITCH_TO_OBJECT));
+            // NovaSlice: the camera glides to frame the double-clicked model.
+            if (!m_hover_volume_idxs.empty() && wxGetApp().app_config->get_bool("double_click_focus"))
+                zoom_to_selection();
+        }
         else
             post_event(SimpleEvent(EVT_GLCANVAS_SWITCH_TO_GLOBAL));
     }
@@ -6188,6 +6199,9 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
             // if dragging over blank area with left button or other button mapped to rotate, then rotate
             bool middle_or_right_button_used_as_rotate = (evt.MiddleIsDown() && button_mappings[MouseButton::Middle] == MouseAction::Rotation) ||
                                                          (evt.RightIsDown() && button_mappings[MouseButton::Right] == MouseAction::Rotation);         
+            // NovaSlice: the first move of an orbit drag picks its pivot, the spot under the mouse.
+            if (!m_mouse.is_start_position_3D_defined())
+                m_cursor_orbit_pivot = _cursor_orbit_pivot(pos);
             if ((any_gizmo_active || middle_or_right_button_used_as_rotate || m_hover_volume_idxs.empty()) &&
                 m_mouse.is_start_position_3D_defined()) {
                 Camera& camera = wxGetApp().plater()->get_camera();
@@ -6225,6 +6239,8 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
                                 m_rotation_center(2) = 0.f;
                             }
                             camera.rotate_on_sphere_with_target(rot.x(), rot.y(), rotate_limit, m_rotation_center);
+                        } else if (m_cursor_orbit_pivot.has_value()) {
+                            camera.rotate_on_sphere_with_target(rot.x(), rot.y(), rotate_limit, *m_cursor_orbit_pivot);
                         } else {
                             // Orca: Keep regular mouse orbit and perspective-pan fallback centered
                             // on the same selection, active-plate, or scene reference.
@@ -6295,6 +6311,7 @@ void GLCanvas3D::on_mouse(wxMouseEvent& evt)
             (evt.RightUp() && button_mappings[MouseButton::Right] == MouseAction::Rotation)) {
             m_rotation_center(0) = m_rotation_center(1) = m_rotation_center(2) = 0.f;
         }
+        m_cursor_orbit_pivot.reset();
 
         if (m_layers_editing.state != LayersEditing::Unknown) {
             m_layers_editing.state = LayersEditing::Unknown;
@@ -9050,6 +9067,72 @@ void GLCanvas3D::_update_camera_glide()
     put_camera_view(wxGetApp().plater()->get_camera(), t >= 1. ? b : view);
     if (m_camera_glide.clock.running())
         request_extra_frame();
+}
+
+namespace {
+
+// NovaSlice: saved views are kept in the app's settings, per project file; an unsaved project's last the session.
+const char* SAVED_VIEWS_SECTION = "novaslice_saved_views";
+std::map<std::string, std::string> unsaved_project_views;
+
+std::string saved_view_key(int slot)
+{
+    const std::string project = into_u8(wxGetApp().plater()->get_project_filename(".3mf"));
+    if (project.empty())
+        return std::string();
+    char hash[17];
+    std::snprintf(hash, sizeof(hash), "%016llx", (unsigned long long) std::hash<std::string>()(project));
+    return std::string(hash) + "_" + std::to_string(slot);
+}
+
+void store_saved_view(int slot, const std::string& value)
+{
+    const std::string key = saved_view_key(slot);
+    if (key.empty())
+        unsaved_project_views[std::to_string(slot)] = value;
+    else
+        wxGetApp().app_config->set(SAVED_VIEWS_SECTION, key, value);
+}
+
+std::string load_saved_view(int slot)
+{
+    const std::string key = saved_view_key(slot);
+    if (!key.empty())
+        return wxGetApp().app_config->get(SAVED_VIEWS_SECTION, key);
+    const auto it = unsaved_project_views.find(std::to_string(slot));
+    return it == unsaved_project_views.end() ? std::string() : it->second;
+}
+
+} // namespace
+
+void GLCanvas3D::_save_camera_view(int slot)
+{
+    const CameraViewSnapshot view = camera_view_of(wxGetApp().plater()->get_camera());
+    char                     text[256];
+    std::snprintf(text, sizeof(text), "%.9g %.9g %.9g %.9g %.12g %.12g %.12g %.12g %.9g", view.target.x(), view.target.y(), view.target.z(),
+                  view.distance, view.rotation.w(), view.rotation.x(), view.rotation.y(), view.rotation.z(), view.zoom);
+    store_saved_view(slot, text);
+    // TRN %1% is the number of the saved camera view, 1 to 9.
+    wxGetApp().plater()->get_notification_manager()->push_notification(
+        format(_u8L("Camera view %1% saved. Press Shift+%1% to come back to it."), slot));
+}
+
+void GLCanvas3D::_recall_camera_view(int slot)
+{
+    const std::string  text = load_saved_view(slot);
+    CameraViewSnapshot view;
+    double             w = 1., x = 0., y = 0., z = 0.;
+    if (text.empty() || std::sscanf(text.c_str(), "%lf %lf %lf %lf %lf %lf %lf %lf %lf", &view.target.x(), &view.target.y(),
+                                    &view.target.z(), &view.distance, &w, &x, &y, &z, &view.zoom) != 9 ||
+        view.distance <= 0. || view.zoom <= 0.) {
+        // TRN %1% is the number of a camera view slot, 1 to 9.
+        wxGetApp().plater()->get_notification_manager()->push_notification(
+            format(_u8L("No camera view %1% is saved for this project yet. Press Ctrl+Shift+%1% to save the current view."), slot));
+        return;
+    }
+    view.rotation = Eigen::Quaterniond(w, x, y, z).normalized();
+    _glide_camera([view]() { put_camera_view(wxGetApp().plater()->get_camera(), view); });
+    m_dirty = true;
 }
 
 void GLCanvas3D::_update_camera_zoom(double zoom)
@@ -13436,6 +13519,20 @@ Vec3d GLCanvas3D::_mouse_to_3d(const Point& mouse_pos, float* z)
         igl::unproject(Vec3d(mouse_pos.x(), viewport[3] - mouse_pos.y(), *z), camera.get_view_matrix().matrix(), camera.get_projection_matrix().matrix(), viewport, out);
         return out;
     }
+}
+
+std::optional<Vec3d> GLCanvas3D::_cursor_orbit_pivot(const Point& mouse_pos)
+{
+    if (!wxGetApp().app_config->get_bool("orbit_around_cursor") || wxGetApp().app_config->get_bool("use_free_camera"))
+        return std::nullopt;
+    const Vec3d pivot = _mouse_to_3d(mouse_pos);
+    if (!pivot.allFinite() || (wxGetApp().plater()->get_camera().get_view_matrix() * pivot).z() >= 0.0)
+        return std::nullopt;
+    // The bed's plane seen almost edge on meets the mouse ray far away: such a pivot swings the view wildly.
+    const BoundingBoxf3 plate = _current_plate_box();
+    if (plate.defined && (pivot - plate.center()).norm() > 2.0 * plate.max_size())
+        return std::nullopt;
+    return pivot;
 }
 
 Vec3d GLCanvas3D::_mouse_to_bed_3d(const Point& mouse_pos)

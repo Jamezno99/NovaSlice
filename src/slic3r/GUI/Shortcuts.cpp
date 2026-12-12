@@ -31,6 +31,13 @@ constexpr int SHIFT      = wxMOD_SHIFT;
 constexpr int CTRL_SHIFT = wxMOD_CONTROL | wxMOD_SHIFT;
 
 #ifdef __APPLE__
+// Cmd+Shift+3, 4 and 5 take screenshots, so saving a camera view uses the physical Control key.
+constexpr int SAVE_VIEW_MODIFIERS = wxMOD_RAW_CONTROL | wxMOD_SHIFT;
+#else
+constexpr int SAVE_VIEW_MODIFIERS = CTRL_SHIFT;
+#endif
+
+#ifdef __APPLE__
 // Cmd+Tab is the system application switcher, so cycling tabs uses the physical Control key.
 constexpr KeyChord TAB_NEXT_CHORD{ WXK_TAB, wxMOD_RAW_CONTROL };
 constexpr KeyChord TAB_PREVIOUS_CHORD{ WXK_TAB, wxMOD_RAW_CONTROL | wxMOD_SHIFT };
@@ -156,6 +163,24 @@ constexpr std::array<ShortcutInfo, size_t(Shortcut::Count)> shortcut_table = {{
     REPEATING(ZoomIn,           "zoom_in",            L("Zoom in"),                                              CANVAS, { 'I' }),
     REPEATING(ZoomOut,          "zoom_out",           L("Zoom out"),                                             CANVAS, { 'O' }),
     SHORTCUT(Mouse3DSettings,   "mouse3d_settings",   L("Show/Hide 3Dconnexion devices settings dialog"),        CANVAS, MOUSE3D_CHORD),
+    SHORTCUT(RecallView1,      "recall_view_1",      L("Go to saved camera view 1"),                           CANVAS, { '1', SHIFT }),
+    SHORTCUT(RecallView2,      "recall_view_2",      L("Go to saved camera view 2"),                           CANVAS, { '2', SHIFT }),
+    SHORTCUT(RecallView3,      "recall_view_3",      L("Go to saved camera view 3"),                           CANVAS, { '3', SHIFT }),
+    SHORTCUT(RecallView4,      "recall_view_4",      L("Go to saved camera view 4"),                           CANVAS, { '4', SHIFT }),
+    SHORTCUT(RecallView5,      "recall_view_5",      L("Go to saved camera view 5"),                           CANVAS, { '5', SHIFT }),
+    SHORTCUT(RecallView6,      "recall_view_6",      L("Go to saved camera view 6"),                           CANVAS, { '6', SHIFT }),
+    SHORTCUT(RecallView7,      "recall_view_7",      L("Go to saved camera view 7"),                           CANVAS, { '7', SHIFT }),
+    SHORTCUT(RecallView8,      "recall_view_8",      L("Go to saved camera view 8"),                           CANVAS, { '8', SHIFT }),
+    SHORTCUT(RecallView9,      "recall_view_9",      L("Go to saved camera view 9"),                           CANVAS, { '9', SHIFT }),
+    SHORTCUT(SaveView1,        "save_view_1",        L("Save the camera view as view 1"),                      CANVAS, { '1', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView2,        "save_view_2",        L("Save the camera view as view 2"),                      CANVAS, { '2', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView3,        "save_view_3",        L("Save the camera view as view 3"),                      CANVAS, { '3', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView4,        "save_view_4",        L("Save the camera view as view 4"),                      CANVAS, { '4', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView5,        "save_view_5",        L("Save the camera view as view 5"),                      CANVAS, { '5', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView6,        "save_view_6",        L("Save the camera view as view 6"),                      CANVAS, { '6', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView7,        "save_view_7",        L("Save the camera view as view 7"),                      CANVAS, { '7', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView8,        "save_view_8",        L("Save the camera view as view 8"),                      CANVAS, { '8', SAVE_VIEW_MODIFIERS }),
+    SHORTCUT(SaveView9,        "save_view_9",        L("Save the camera view as view 9"),                      CANVAS, { '9', SAVE_VIEW_MODIFIERS }),
 
     // Display
     SHORTCUT(ShowLabels,        "show_labels",        L("Show object labels in 3D scene."),                      GLOBAL,  { 'E', CTRL }),

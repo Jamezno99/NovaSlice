@@ -369,6 +369,10 @@ void AppConfig::set_defaults()
 
     // NovaSlice: the wheel zooms toward the mouse. Turned on once for settings carried over from OrcaSlicer, after
     // which the Preferences choice holds.
+    if (get("orbit_around_cursor").empty())
+        set_bool("orbit_around_cursor", true);
+    if (get("double_click_focus").empty())
+        set_bool("double_click_focus", true);
     if (get("zoom_to_mouse").empty() || get("novaslice", "zoom_to_mouse_default").empty()) {
         set_bool("zoom_to_mouse", true);
         set("novaslice", "zoom_to_mouse_default", "1");

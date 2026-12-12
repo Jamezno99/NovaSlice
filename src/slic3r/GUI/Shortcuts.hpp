@@ -47,6 +47,9 @@ enum class Shortcut : uint8_t {
     PaintToolCircle, PaintToolSphere, PaintToolFill, PaintToolGapFill, PaintToolTriangle, PaintToolHeightRange,
     // Camera
     ViewDefault, ViewTop, ViewBottom, ViewFront, ViewRear, ViewLeft, ViewRight, ViewPlate, ZoomIn, ZoomOut, Mouse3DSettings,
+    // NovaSlice: saved camera views, nine slots, kept per project.
+    RecallView1, RecallView2, RecallView3, RecallView4, RecallView5, RecallView6, RecallView7, RecallView8, RecallView9,
+    SaveView1, SaveView2, SaveView3, SaveView4, SaveView5, SaveView6, SaveView7, SaveView8, SaveView9,
     // Display
     ShowLabels, ShowCollisionVolumes, ShowWireframe, ToggleGcodeWindow, ToggleOneLayerMode, ToggleBeltRawGcode,
     // Application

@@ -134,6 +134,7 @@ src/slic3r/GUI/MakerWorldBrowser.cpp
 src/slic3r/GUI/ModelLibraryPanel.cpp
 src/slic3r/GUI/NovaSliceUpdater.cpp
 src/slic3r/GUI/BambuConnect.cpp
+src/slic3r/GUI/NovaSliceHistory.cpp
 src/slic3r/GUI/ProjectHistory.cpp
 src/slic3r/GUI/AMSMaterialsSetting.cpp
 src/slic3r/GUI/ExtrusionCalibration.cpp

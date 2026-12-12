@@ -135,6 +135,7 @@
 #include "PublishSettingsDialog.hpp"
 #include "MsgDialog.hpp"
 #include "BambuConnect.hpp"
+#include "NovaSliceHistory.hpp"
 #include "Notebook.hpp"
 #include "GUI_Factories.hpp"
 #include "NotificationManager.hpp"
@@ -2300,6 +2301,7 @@ const char* print_select_type_key(MainFrame::PrintSelectType type)
     case MainFrame::eSendToPrinterAll:    return "send_to_printer_all";
     case MainFrame::ePrintMultiMachine:   return "print_multi_machine";
     case MainFrame::eSendToBambuConnect:  return "send_to_bambu_connect";
+    case MainFrame::eSendAllToBambuConnect: return "send_all_to_bambu_connect";
     case MainFrame::eUploadGcode:         break; // Orca: no dropdown entry, never selectable
     }
     return "";
@@ -2319,6 +2321,7 @@ wxString print_select_type_label(MainFrame::PrintSelectType type)
     case MainFrame::eSendToPrinterAll:    return _L("Send all");
     case MainFrame::ePrintMultiMachine:   return _L("Send to Multi-device");
     case MainFrame::eSendToBambuConnect:  return _L("Send to Bambu Connect");
+    case MainFrame::eSendAllToBambuConnect: return _L("Send all to Bambu Connect");
     case MainFrame::eUploadGcode:         break; // Orca: no dropdown entry, never selectable
     }
     return _L("Print plate");
@@ -2359,8 +2362,10 @@ std::vector<MainFrame::PrintSelectType> MainFrame::available_print_actions() con
     if (support_print_all)
         actions.push_back(ePrintAll);
     // NovaSlice: Bambu Lab printers whose firmware refuses prints from other slicers take them through Bambu Connect.
-    if (preset_bundle && preset_bundle->is_bbl_vendor() && BambuConnect::supported_on_this_computer())
+    if (preset_bundle && preset_bundle->is_bbl_vendor() && BambuConnect::supported_on_this_computer()) {
         actions.push_back(eSendToBambuConnect);
+        actions.push_back(eSendAllToBambuConnect);
+    }
     if (support_send) {
         actions.push_back(eSendToPrinter);
         actions.push_back(eSendToPrinterAll);
@@ -2561,6 +2566,10 @@ wxBoxSizer* MainFrame::create_side_tools()
                 if (print_action_enabled(eSendToBambuConnect))
                     BambuConnect::send_current_plate();
             }
+            else if (m_print_select == eSendAllToBambuConnect) {
+                if (print_action_enabled(eSendAllToBambuConnect))
+                    BambuConnect::send_all_plates();
+            }
             /* else if (m_print_select == ePrintMultiMachine)
                  wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_MULTI_MACHINE));*/
         });
@@ -2758,7 +2767,7 @@ bool MainFrame::print_action_enabled(PrintSelectType action)
             enable = false;
         }
     }
-    else if (action == eExportAllSlicedFile)
+    else if (action == eExportAllSlicedFile || action == eSendAllToBambuConnect)
     {
         if (!part_plate_list.is_all_slice_result_ready_for_export())
         {
@@ -3776,6 +3785,8 @@ void MainFrame::init_menubar_as_editor()
 
         append_menu_item(viewMenu, wxID_ANY, _L("MakerWorld") + dots, _L("Browse MakerWorld and open models straight into the slicer"),
             [](wxCommandEvent&) { show_makerworld_browser(); }, "", nullptr, []() { return true; }, this);
+        append_menu_item(viewMenu, wxID_ANY, _L("Print Log") + dots, _L("Every print sent from NovaSlice, with its time, filament and cost"),
+            [](wxCommandEvent&) { NovaSliceHistory::show_print_log(); }, "", nullptr, []() { return true; }, this);
 
         append_menu_check_item(
             viewMenu, wxID_ANY, _L("Agent Activity"), _L("Show or hide the Agent Activity pane, which lists what automation does in the app"),

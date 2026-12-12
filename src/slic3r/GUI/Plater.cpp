@@ -214,6 +214,7 @@
 #include "MainFrame.hpp"
 #include "ModelLibraryPanel.hpp"
 #include "ProjectHistory.hpp"
+#include "NovaSliceHistory.hpp"
 #ifdef SLIC3R_CAD
 #include "slic3r/GUI/CAD/DesignPanel.hpp"
 #endif
@@ -20157,13 +20158,13 @@ int GUI::Plater::close_with_confirm(std::function<bool(bool)> second_check, std:
     return result;
 }
 
-bool Plater::keep_copy_in_project_history()
+boost::filesystem::path Plater::keep_copy_in_project_history()
 {
     if (model().objects.empty())
-        return false;
+        return {};
     const boost::filesystem::path path = ProjectHistory::new_copy_path(get_project_name());
     if (path.empty())
-        return false;
+        return {};
     // Silence: the project keeps its own file name and stays unsaved.
     SaveStrategy strategy = SaveStrategy::SplitModel | SaveStrategy::ShareMesh | SaveStrategy::Silence;
     int          result   = -1;
@@ -20174,11 +20175,11 @@ bool Plater::keep_copy_in_project_history()
     }
     if (result < 0) {
         BOOST_LOG_TRIVIAL(error) << "Project History: could not save " << path.string();
-        return false;
+        return {};
     }
     BOOST_LOG_TRIVIAL(info) << "Project History: kept the unsaved project as " << path.string();
     ModelLibrary::instance().file_added(path);
-    return true;
+    return path;
 }
 
 //BBS: trigger a restore project event
@@ -22294,6 +22295,10 @@ void Plater::send_calibration_job_finished(wxCommandEvent & evt)
 
 void Plater::print_job_finished(wxCommandEvent &evt)
 {
+    // NovaSlice: the print reached the printer; the Print Log records it.
+    if (p != nullptr && p->main_frame != nullptr)
+        NovaSliceHistory::record_print(_u8L("Print"), p->main_frame->print_selection() == MainFrame::ePrintAll);
+
     //start print failed
     if (p) {
 #ifdef __APPLE__

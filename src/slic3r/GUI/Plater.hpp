@@ -519,8 +519,8 @@ public:
     bool is_new_project_and_check_state() { return m_new_project_and_check_state; }
     wxString get_project_name();
     // NovaSlice: saves a copy of the project in Project History, as one closed without saving is kept. Leaves the
-    // project, its file name and its unsaved state as they are. False when nothing was saved.
-    bool keep_copy_in_project_history();
+    // project, its file name and its unsaved state as they are. Returns the copy, or empty when nothing was saved.
+    boost::filesystem::path keep_copy_in_project_history();
     // Names an untitled project after `file` without its extension and shows the name in the title, as File >
     // Import does after its first model loads; the project keeps no file. A project with a name keeps it.
     void name_untitled_project(const boost::filesystem::path& file);

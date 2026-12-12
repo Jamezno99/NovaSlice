@@ -938,6 +938,8 @@ private:
     //BBS if explosion_ratio is changed, need to update volume bounding box
     mutable float m_explosion_ratio = 1.0;
     mutable Vec3d m_rotation_center{ 0.0, 0.0, 0.0};
+    // NovaSlice: the point an orbit drag pivots on, the one under the mouse where the drag began.
+    std::optional<Vec3d> m_cursor_orbit_pivot;
     //BBS store camera view
     Camera camera;
 
@@ -1682,6 +1684,8 @@ public:
     // Convert the screen space coordinate to an object space coordinate.
     // If the Z screen space coordinate is not provided, a depth buffer value is substituted.
     Vec3d _mouse_to_3d(const Point& mouse_pos, float* z = nullptr);
+    // NovaSlice: the model or bed point under `mouse_pos` to orbit around, when "orbit_around_cursor" is on.
+    std::optional<Vec3d> _cursor_orbit_pivot(const Point& mouse_pos);
 
     bool make_current_for_postinit();
     // Sizes ImGui's fonts and style for this canvas; the fonts are rebuilt when the size changes.
@@ -1725,6 +1729,9 @@ private:
     void _update_camera_glide();
     // Stops a glide where it is, as the person takes the camera.
     void _stop_camera_glide() { m_camera_glide.clock.stop(); }
+    // NovaSlice: saved camera views, slots 1 to 9.
+    void _save_camera_view(int slot);
+    void _recall_camera_view(int slot);
     void _update_camera_zoom(double zoom);
 
     void _refresh_if_shown_on_screen(bool scene_dirty = true);

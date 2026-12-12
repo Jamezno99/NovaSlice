@@ -156,6 +156,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/ModelLibraryPanel.hpp
     GUI/BambuConnect.cpp
     GUI/BambuConnect.hpp
+    GUI/NovaSliceHistory.cpp
+    GUI/NovaSliceHistory.hpp
     GUI/NovaSliceUpdater.cpp
     GUI/NovaSliceUpdater.hpp
     GUI/ProjectHistory.cpp

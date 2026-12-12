@@ -6,6 +6,7 @@
 #include "MainFrame.hpp"
 #include "Notebook.hpp"
 #include "MakerWorldBrowser.hpp"
+#include "NovaSliceHistory.hpp"
 #include "Plater.hpp"
 #include "libslic3r/AppConfig.hpp"
 #include "libslic3r/Format/OBJ.hpp"
@@ -515,6 +516,17 @@ private:
     void update_buttons();
     void show_context_menu();
     void begin_drag();
+    // The name a model shows under its thumbnail: a star for a favorite, a check for one printed.
+    wxString item_label(const fs::path& file) const;
+    // Favorites or printed models from the whole library, in place of a folder.
+    void show_collection(bool favorites);
+    // The marks changed: the labels, a collection on screen and the recent prints follow.
+    void marks_changed();
+    // The projects printed last, in the strip above the models.
+    void refresh_recent();
+    void open_recent(const fs::path& project);
+    // Asks for the thumbnails of `files` not in the image list yet.
+    void queue_thumbnails(const std::vector<fs::path>& files);
 
     wxButton*         m_folder_btn  = nullptr;
     wxButton*         m_refresh_btn = nullptr;
@@ -527,7 +539,17 @@ private:
     wxStaticText*     m_status      = nullptr;
     wxStaticText*     m_title       = nullptr;
     wxButton*         m_add_btn     = nullptr;
+    wxButton*         m_favorites_btn = nullptr;
+    wxButton*         m_printed_btn   = nullptr;
+    wxButton*         m_log_btn       = nullptr;
+    wxStaticText*     m_recent_title  = nullptr;
+    wxListCtrl*       m_recent        = nullptr;
     wxTimer           m_search_timer;
+    // What the grid shows: a folder (or a search), or one of the collections.
+    enum class View { Folder, Favorites, Printed };
+    View                                 m_view = View::Folder;
+    wxString                             m_base_status;
+    std::vector<fs::path>                m_recent_files;
 
     int                                  m_thumb_size = 96;
     fs::path                             m_root;
@@ -569,14 +591,33 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     m_tree = new wxTreeCtrl(left, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                             wxTR_DEFAULT_STYLE | wxTR_SINGLE | wxTR_NO_LINES | wxBORDER_NONE);
 
+    // TRN Buttons that show every favorite model, or every model printed, from the whole library.
+    m_favorites_btn = new wxButton(left, wxID_ANY, wxString::FromUTF8("\xE2\x98\x85 ") + _L("Favorites"));
+    m_printed_btn   = new wxButton(left, wxID_ANY, wxString::FromUTF8("\xE2\x9C\x93 ") + _L("Printed"));
+    m_log_btn       = new wxButton(left, wxID_ANY, _L("Print Log") + dots);
+    m_favorites_btn->SetToolTip(_L("Show the models you marked as favorites, from the whole library. Right-click a model to mark it."));
+    m_printed_btn->SetToolTip(_L("Show the models you have printed, newest first"));
+    m_log_btn->SetToolTip(_L("Every print sent from NovaSlice, with its time, filament and cost"));
+    auto* collections = new wxBoxSizer(wxHORIZONTAL);
+    collections->Add(m_favorites_btn, 1, wxRIGHT, FromDIP(4));
+    collections->Add(m_printed_btn, 1, wxRIGHT, FromDIP(4));
+    collections->Add(m_log_btn, 1);
+
     auto* left_sizer = new wxBoxSizer(wxVERTICAL);
     left_sizer->Add(buttons, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
     left_sizer->Add(m_makerworld_btn, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
     left_sizer->Add(m_root_label, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
     left_sizer->Add(m_search, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
+    left_sizer->Add(collections, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin);
     left_sizer->Add(m_tree, 1, wxEXPAND | wxALL, margin);
     left->SetSizer(left_sizer);
 
+    m_recent_title = new wxStaticText(right, wxID_ANY, _L("Recent prints"));
+    m_recent_title->SetFont(m_recent_title->GetFont().Bold());
+    // One row of thumbnails, scrolling sideways.
+    m_recent = new wxListCtrl(right, wxID_ANY, wxDefaultPosition, wxSize(-1, m_thumb_size + FromDIP(64)),
+                              wxLC_ICON | wxLC_ALIGN_LEFT | wxLC_SINGLE_SEL | wxBORDER_NONE);
+    m_recent->SetToolTip(_L("Projects you printed last. Click one to open it."));
     m_title = new wxStaticText(right, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxST_ELLIPSIZE_END);
     m_title->SetFont(m_title->GetFont().Scaled(1.4f).Bold());
     m_list = new wxListCtrl(right, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_ICON | wxLC_AUTOARRANGE | wxBORDER_NONE);
@@ -589,6 +630,8 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     bottom->Add(m_add_btn, 0, wxALIGN_CENTER_VERTICAL);
 
     auto* right_sizer = new wxBoxSizer(wxVERTICAL);
+    right_sizer->Add(m_recent_title, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin * 2);
+    right_sizer->Add(m_recent, 0, wxEXPAND | wxLEFT | wxRIGHT, margin);
     right_sizer->Add(m_title, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, margin * 2);
     right_sizer->Add(m_list, 1, wxEXPAND | wxALL, margin);
     right_sizer->Add(bottom, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, margin * 2);
@@ -601,7 +644,7 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
 
 #ifdef _MSW_DARK_MODE
     // Built after MainFrame gave the windows their dark colours, so it needs its own.
-    for (wxWindow* window : std::initializer_list<wxWindow*>{this, left, right, m_tree, m_list})
+    for (wxWindow* window : std::initializer_list<wxWindow*>{this, left, right, m_tree, m_list, m_recent})
         wxGetApp().UpdateDarkUIWin(window);
 #endif
 
@@ -616,9 +659,12 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     // Files saved or downloaded while another tab was open are listed when the Library tab comes back.
     Bind(wxEVT_SHOW, [this](wxShowEvent& event) {
         event.Skip();
-        if (event.IsShown() && !m_folder.empty() && m_search->GetValue().IsEmpty())
+        if (event.IsShown())
             CallAfter([this]() {
-                if (!m_folder.empty() && m_search->GetValue().IsEmpty())
+                refresh_recent();
+                if (m_view != View::Folder)
+                    show_collection(m_view == View::Favorites);
+                else if (!m_folder.empty() && m_search->GetValue().IsEmpty())
                     show_folder(m_folder);
             });
     });
@@ -634,6 +680,15 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
         }
     });
     m_add_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { add_to_plate(selected_files()); });
+    m_favorites_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { show_collection(true); });
+    m_printed_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { show_collection(false); });
+    m_log_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { NovaSliceHistory::show_print_log(); });
+    m_recent->Bind(wxEVT_LIST_ITEM_SELECTED, [this](wxListEvent& evt) {
+        const long row = evt.GetIndex();
+        if (row >= 0 && size_t(row) < m_recent_files.size())
+            open_recent(m_recent_files[size_t(row)]);
+    });
+    NovaSliceHistory::set_changed_callback([this]() { marks_changed(); });
     m_makerworld_btn->Bind(wxEVT_BUTTON, [](wxCommandEvent&) { show_makerworld_browser(); });
 
     m_search->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { m_search_timer.StartOnce(300); });
@@ -647,7 +702,7 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     m_tree->Bind(wxEVT_TREE_ITEM_EXPANDING, [this](wxTreeEvent& evt) { populate(evt.GetItem()); });
     m_tree->Bind(wxEVT_TREE_SEL_CHANGED, [this](wxTreeEvent& evt) {
         const wxTreeItemId item = evt.GetItem();
-        if (!item.IsOk())
+        if (!item.IsOk() || !m_tree->IsSelected(item))
             return;
         if (auto* data = dynamic_cast<FolderData*>(m_tree->GetItemData(item)); data != nullptr) {
             if (!m_search->GetValue().IsEmpty())
@@ -675,6 +730,7 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
         m_title->SetLabel(_L("Model Library"));
         show_files({}, _L("Choose a folder to browse your models."));
     }
+    refresh_recent();
 }
 
 ModelLibraryPane::~ModelLibraryPane()
@@ -686,12 +742,13 @@ ModelLibraryPane::~ModelLibraryPane()
     }
     m_queue->deliver = nullptr;
     m_queue->cv.notify_all();
+    NovaSliceHistory::set_changed_callback(nullptr);
     ModelLibrary::instance().pane_destroyed(this);
 }
 
 void ModelLibraryPane::refresh_if_showing(const fs::path& folder)
 {
-    if (!m_search->GetValue().IsEmpty())
+    if (!m_search->GetValue().IsEmpty() || m_view != View::Folder)
         return;
     if (folder == m_folder) {
         show_folder(m_folder);
@@ -822,6 +879,7 @@ void ModelLibraryPane::select_folder(const fs::path& folder)
 
 void ModelLibraryPane::show_folder(const fs::path& folder)
 {
+    m_view   = View::Folder;
     m_folder = folder;
     wxGetApp().app_config->set(CONFIG_SECTION, "folder", m_folder.string());
     m_title->SetLabel(from_path(m_folder.filename().empty() ? m_folder : m_folder.filename()));
@@ -834,6 +892,7 @@ void ModelLibraryPane::show_folder(const fs::path& folder)
 void ModelLibraryPane::run_search()
 {
     m_search_timer.Stop();
+    m_view = View::Folder;
     const wxString query = m_search->GetValue().Strip(wxString::both).Lower();
     if (query.IsEmpty()) {
         if (!m_folder.empty())
@@ -890,7 +949,7 @@ void ModelLibraryPane::show_files(std::vector<fs::path> files, const wxString& s
         const fs::path& path  = m_files[i];
         const auto      it    = m_thumb_index.find(path.string());
         const int       image = it != m_thumb_index.end() ? it->second : placeholder(lower_extension(path));
-        m_list->InsertItem(long(i), from_path(path.filename()), image);
+        m_list->InsertItem(long(i), item_label(path), image);
         if (it == m_thumb_index.end()) {
             std::lock_guard<std::mutex> lock(m_queue->mutex);
             m_queue->jobs.push_back({path, generation});
@@ -900,10 +959,102 @@ void ModelLibraryPane::show_files(std::vector<fs::path> files, const wxString& s
     m_list->Thaw();
     if (queued)
         m_queue->cv.notify_all();
+    // The new generation dropped the strip's waiting thumbnails.
+    queue_thumbnails(m_recent_files);
 
+    m_base_status = status;
     m_status->SetLabel(status);
     m_status->SetToolTip(status);
     update_buttons();
+}
+
+void ModelLibraryPane::queue_thumbnails(const std::vector<fs::path>& files)
+{
+    bool queued = false;
+    {
+        std::lock_guard<std::mutex> lock(m_queue->mutex);
+        for (const fs::path& file : files)
+            if (m_thumb_index.count(file.string()) == 0) {
+                m_queue->jobs.push_back({file, m_queue->generation});
+                queued = true;
+            }
+    }
+    if (queued)
+        m_queue->cv.notify_all();
+}
+
+wxString ModelLibraryPane::item_label(const fs::path& file) const
+{
+    wxString marks;
+    if (NovaSliceHistory::is_favorite(file))
+        marks += wxString::FromUTF8("\xE2\x98\x85");
+    if (!NovaSliceHistory::printed_on(file).empty())
+        marks += wxString::FromUTF8("\xE2\x9C\x93");
+    return marks.IsEmpty() ? from_path(file.filename()) : marks + " " + from_path(file.filename());
+}
+
+void ModelLibraryPane::show_collection(bool favorites)
+{
+    if (!m_search->GetValue().IsEmpty())
+        m_search->ChangeValue(wxEmptyString);
+    // Clicking the folder that was on screen shows it again.
+    m_tree->UnselectAll();
+    m_view = favorites ? View::Favorites : View::Printed;
+    std::vector<fs::path> files = favorites ? NovaSliceHistory::favorites() : NovaSliceHistory::printed();
+    m_title->SetLabel(favorites ? _L("Favorites") : _L("Printed"));
+    const size_t count = files.size();
+    show_files(std::move(files),
+               count > 0 ? wxString::Format(_L_PLURAL("%d model", "%d models", int(count)), int(count)) :
+               favorites ? _L("No favorites yet. Right-click a model and choose Add to Favorites.") :
+                           _L("Nothing printed yet. Models are marked when their project is printed, or from their right-click menu."));
+}
+
+void ModelLibraryPane::marks_changed()
+{
+    if (m_view == View::Favorites || m_view == View::Printed)
+        show_collection(m_view == View::Favorites);
+    else
+        for (size_t i = 0; i < m_files.size(); ++i)
+            m_list->SetItemText(long(i), item_label(m_files[i]));
+    update_buttons();
+    refresh_recent();
+}
+
+void ModelLibraryPane::refresh_recent()
+{
+    m_recent_files = NovaSliceHistory::recent_projects(10);
+    m_recent->Freeze();
+    m_recent->DeleteAllItems();
+    for (size_t i = 0; i < m_recent_files.size(); ++i) {
+        const fs::path& file  = m_recent_files[i];
+        const auto      it    = m_thumb_index.find(file.string());
+        const int       image = it != m_thumb_index.end() ? it->second : placeholder(lower_extension(file));
+        // A copy kept in Project History carries the time it was kept; the strip shows the project's name alone.
+        wxString name = from_path(file.stem());
+        m_recent->InsertItem(long(i), name, image);
+    }
+    m_recent->Thaw();
+    const bool any = !m_recent_files.empty();
+    m_recent_title->Show(any);
+    m_recent->Show(any);
+    queue_thumbnails(m_recent_files);
+    Layout();
+}
+
+void ModelLibraryPane::open_recent(const fs::path& project)
+{
+    const wxString file = from_path(project);
+    CallAfter([this, file]() {
+        // Unselected, so the same project can be clicked again.
+        for (long row = m_recent->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED); row != -1;
+             row      = m_recent->GetNextItem(row, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED))
+            m_recent->SetItemState(row, 0, wxLIST_STATE_SELECTED);
+        if (!wxGetApp().can_load_project())
+            return;
+        if (MainFrame* frame = wxGetApp().mainframe; frame != nullptr)
+            frame->select_tab(wxString(TAB_ID_PREPARE));
+        wxGetApp().plater()->load_project(file);
+    });
 }
 
 void ModelLibraryPane::thumbnail_ready(const ThumbnailJob& job, const Thumbnail& thumb)
@@ -921,6 +1072,8 @@ void ModelLibraryPane::thumbnail_ready(const ThumbnailJob& job, const Thumbnail&
         reset_images();
         for (size_t i = 0; i < m_files.size(); ++i)
             m_list->SetItemImage(long(i), placeholder(lower_extension(m_files[i])));
+        for (size_t i = 0; i < m_recent_files.size(); ++i)
+            m_recent->SetItemImage(long(i), placeholder(lower_extension(m_recent_files[i])));
         images = m_list->GetImageList(wxIMAGE_LIST_NORMAL);
     }
     const int index    = images->Add(wxBitmap(image_from_thumbnail(thumb)));
@@ -928,11 +1081,17 @@ void ModelLibraryPane::thumbnail_ready(const ThumbnailJob& job, const Thumbnail&
     for (size_t i = 0; i < m_files.size(); ++i)
         if (m_files[i] == job.path)
             m_list->SetItemImage(long(i), index);
+    for (size_t i = 0; i < m_recent_files.size(); ++i)
+        if (m_recent_files[i] == job.path)
+            m_recent->SetItemImage(long(i), index);
 }
 
 void ModelLibraryPane::reset_images()
 {
     m_list->AssignImageList(new wxImageList(m_thumb_size, m_thumb_size, true), wxIMAGE_LIST_NORMAL);
+    // The strip shares the grid's images; the grid owns them.
+    if (m_recent != nullptr)
+        m_recent->SetImageList(m_list->GetImageList(wxIMAGE_LIST_NORMAL), wxIMAGE_LIST_NORMAL);
     m_thumb_index.clear();
     m_placeholder_index.clear();
 }
@@ -1004,6 +1163,18 @@ void ModelLibraryPane::add_to_plate(const std::vector<fs::path>& files)
 void ModelLibraryPane::update_buttons()
 {
     m_add_btn->Enable(m_list->GetSelectedItemCount() > 0);
+    // One model selected: its name, with when it was printed.
+    wxString                    status   = m_base_status;
+    const std::vector<fs::path> selected = selected_files();
+    if (selected.size() == 1) {
+        status                    = from_path(selected.front().filename());
+        const std::string printed = NovaSliceHistory::printed_on(selected.front());
+        if (!printed.empty())
+            // TRN %s is the date and time a model was last printed.
+            status += " - " + wxString::Format(_L("printed %s"), from_u8(printed));
+    }
+    m_status->SetLabel(status);
+    m_status->SetToolTip(status);
 }
 
 void ModelLibraryPane::show_context_menu()
@@ -1012,10 +1183,25 @@ void ModelLibraryPane::show_context_menu()
     if (files.empty())
         return;
     wxMenu menu;
-    const int add_id    = wxWindow::NewControlId();
-    const int folder_id = wxWindow::NewControlId();
-    const int copy_id   = wxWindow::NewControlId();
+    const int add_id      = wxWindow::NewControlId();
+    const int folder_id   = wxWindow::NewControlId();
+    const int copy_id     = wxWindow::NewControlId();
+    const int favorite_id = wxWindow::NewControlId();
+    const int printed_id  = wxWindow::NewControlId();
+    const bool all_favorite = std::all_of(files.begin(), files.end(), [](const fs::path& f) { return NovaSliceHistory::is_favorite(f); });
+    const bool all_printed  = std::all_of(files.begin(), files.end(), [](const fs::path& f) { return !NovaSliceHistory::printed_on(f).empty(); });
     menu.Append(add_id, _L("Add to Plate"));
+    menu.AppendSeparator();
+    menu.Append(favorite_id, all_favorite ? _L("Remove from Favorites") : _L("Add to Favorites"));
+    menu.Append(printed_id, all_printed ? _L("Clear Printed Mark") : _L("Mark as Printed"));
+    menu.Bind(wxEVT_MENU, [files, all_favorite](wxCommandEvent&) {
+        for (const fs::path& file : files)
+            NovaSliceHistory::set_favorite(file, !all_favorite);
+    }, favorite_id);
+    menu.Bind(wxEVT_MENU, [files, all_printed](wxCommandEvent&) {
+        for (const fs::path& file : files)
+            NovaSliceHistory::set_printed(file, !all_printed);
+    }, printed_id);
     menu.AppendSeparator();
     menu.Append(folder_id, _L("Show in Folder"));
     menu.Append(copy_id, _L("Copy Path"));
@@ -1035,6 +1221,8 @@ void ModelLibraryPane::show_context_menu()
     wxWindow::UnreserveControlId(add_id);
     wxWindow::UnreserveControlId(folder_id);
     wxWindow::UnreserveControlId(copy_id);
+    wxWindow::UnreserveControlId(favorite_id);
+    wxWindow::UnreserveControlId(printed_id);
 }
 
 // The Plater takes the drop as it takes files from the file manager.

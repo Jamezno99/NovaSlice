@@ -428,6 +428,9 @@ std::vector<Preference> build_table()
     orbit.own_row     = true;
     t.checkbox("zoom_to_mouse", L("Zoom to mouse position"),
                {L("Zoom in towards the mouse pointer's position in the 3D view, rather than the 2D window center.")});
+    t.checkbox("orbit_around_cursor", L("Orbit around mouse position"),
+               {L("Rotate the 3D view around the spot under the mouse pointer where the drag begins, rather than the plate or selection.")});
+    t.checkbox("double_click_focus", L("Double-click to focus"), {L("Double-clicking a model moves the camera to frame it.")});
     t.checkbox("use_free_camera", L("Use free camera"), {L("If enabled, use free camera. If not enabled, use constrained camera.")});
     t.checkbox("reverse_mouse_wheel_zoom", L("Reverse mouse zoom"), {L("If enabled, reverses the direction of zoom with mouse wheel.")});
     const Choices drag_actions = {{"0", L("None")}, {"1", L("Pan")}, {"2", L("Rotate")}};

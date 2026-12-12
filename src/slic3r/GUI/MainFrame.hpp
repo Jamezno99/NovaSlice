@@ -395,7 +395,9 @@ public:
         eExportAllSlicedFile = 8,
         ePrintMultiMachine   = 9,
         // NovaSlice: exports the plate's sliced file and opens it in Bambu Connect, which sends it to the printer.
-        eSendToBambuConnect  = 10
+        eSendToBambuConnect  = 10,
+        // NovaSlice: the same for every sliced plate, each its own file.
+        eSendAllToBambuConnect = 11
     };
 
     void update_layout();
@@ -506,6 +508,8 @@ public:
     std::vector<PrintSelectType> available_print_actions() const;
     // Orca: apply an action picked from the print dropdown to the print button
     void        select_print_action(PrintSelectType select_type);
+    // NovaSlice: the print button's action.
+    PrintSelectType print_selection() const { return PrintSelectType(m_print_select); }
     // Orca: remember the user's preferred print/export action across sessions (see "remember_print_action" preference)
     void        remember_print_select(PrintSelectType select_type);
     bool        get_remembered_print_select(PrintSelectType& out) const;
