@@ -154,6 +154,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/MakerWorldBrowser.hpp
     GUI/ModelLibraryPanel.cpp
     GUI/ModelLibraryPanel.hpp
+    GUI/BambuConnect.cpp
+    GUI/BambuConnect.hpp
     GUI/NovaSliceUpdater.cpp
     GUI/NovaSliceUpdater.hpp
     GUI/ProjectHistory.cpp

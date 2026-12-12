@@ -134,6 +134,7 @@
 #include "UnsavedChangesDialog.hpp"
 #include "PublishSettingsDialog.hpp"
 #include "MsgDialog.hpp"
+#include "BambuConnect.hpp"
 #include "Notebook.hpp"
 #include "GUI_Factories.hpp"
 #include "NotificationManager.hpp"
@@ -2298,6 +2299,7 @@ const char* print_select_type_key(MainFrame::PrintSelectType type)
     case MainFrame::eSendToPrinter:       return "send_to_printer";
     case MainFrame::eSendToPrinterAll:    return "send_to_printer_all";
     case MainFrame::ePrintMultiMachine:   return "print_multi_machine";
+    case MainFrame::eSendToBambuConnect:  return "send_to_bambu_connect";
     case MainFrame::eUploadGcode:         break; // Orca: no dropdown entry, never selectable
     }
     return "";
@@ -2316,6 +2318,7 @@ wxString print_select_type_label(MainFrame::PrintSelectType type)
     case MainFrame::eSendToPrinter:       return _L("Send");
     case MainFrame::eSendToPrinterAll:    return _L("Send all");
     case MainFrame::ePrintMultiMachine:   return _L("Send to Multi-device");
+    case MainFrame::eSendToBambuConnect:  return _L("Send to Bambu Connect");
     case MainFrame::eUploadGcode:         break; // Orca: no dropdown entry, never selectable
     }
     return _L("Print plate");
@@ -2355,6 +2358,9 @@ std::vector<MainFrame::PrintSelectType> MainFrame::available_print_actions() con
     actions.push_back(ePrintPlate);
     if (support_print_all)
         actions.push_back(ePrintAll);
+    // NovaSlice: Bambu Lab printers whose firmware refuses prints from other slicers take them through Bambu Connect.
+    if (preset_bundle && preset_bundle->is_bbl_vendor() && BambuConnect::supported_on_this_computer())
+        actions.push_back(eSendToBambuConnect);
     if (support_send) {
         actions.push_back(eSendToPrinter);
         actions.push_back(eSendToPrinterAll);
@@ -2551,6 +2557,10 @@ wxBoxSizer* MainFrame::create_side_tools()
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SEND_TO_PRINTER));
             else if (m_print_select == eSendToPrinterAll)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SEND_TO_PRINTER_ALL));
+            else if (m_print_select == eSendToBambuConnect) {
+                if (print_action_enabled(eSendToBambuConnect))
+                    BambuConnect::send_current_plate();
+            }
             /* else if (m_print_select == ePrintMultiMachine)
                  wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_PRINT_MULTI_MACHINE));*/
         });
@@ -2725,7 +2735,7 @@ bool MainFrame::print_action_enabled(PrintSelectType action)
             enable = false;
         enable = enable && !is_all_plates;
     }
-    else if (action == eExportSlicedFile)
+    else if (action == eExportSlicedFile || action == eSendToBambuConnect)
     {
         if (!current_plate->is_slice_result_ready_for_export())
         {

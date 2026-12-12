@@ -393,7 +393,9 @@ public:
         eSendToPrinterAll    = 6,
         eUploadGcode         = 7,
         eExportAllSlicedFile = 8,
-        ePrintMultiMachine   = 9
+        ePrintMultiMachine   = 9,
+        // NovaSlice: exports the plate's sliced file and opens it in Bambu Connect, which sends it to the printer.
+        eSendToBambuConnect  = 10
     };
 
     void update_layout();
