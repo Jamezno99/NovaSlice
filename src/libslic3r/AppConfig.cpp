@@ -367,8 +367,12 @@ void AppConfig::set_defaults()
     if (get("export_sources_full_pathnames").empty())
         set_bool("export_sources_full_pathnames", false);
 
-    if (get("zoom_to_mouse").empty())
-        set_bool("zoom_to_mouse", false);
+    // NovaSlice: the wheel zooms toward the mouse. Turned on once for settings carried over from OrcaSlicer, after
+    // which the Preferences choice holds.
+    if (get("zoom_to_mouse").empty() || get("novaslice", "zoom_to_mouse_default").empty()) {
+        set_bool("zoom_to_mouse", true);
+        set("novaslice", "zoom_to_mouse_default", "1");
+    }
 
 #ifdef SLIC3R_CAD
     // Experimental parametric Design tab. Off by default: the tab is not created at all

@@ -28,6 +28,7 @@
 #include <wx/dcmemory.h>
 #include <wx/dirdlg.h>
 #include <wx/dnd.h>
+#include <wx/filedlg.h>
 #include <wx/image.h>
 #include <wx/imaglist.h>
 #include <wx/listctrl.h>
@@ -495,7 +496,11 @@ public:
     void refresh_if_showing(const fs::path& folder);
 
 private:
+    // Asks for the library's folder.
+    void choose_root();
     void set_root(const fs::path& root);
+    // Selects `file` in the grid, when it is shown there.
+    void select_file(const fs::path& file);
     void rebuild_tree(const fs::path& select);
     void populate(const wxTreeItemId& item);
     void select_folder(const fs::path& folder);
@@ -607,10 +612,15 @@ ModelLibraryPane::ModelLibraryPane(wxWindow* parent)
     std::thread(thumbnail_worker, m_queue).detach();
     reset_images();
 
-    m_folder_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-        wxDirDialog dialog(this, _L("Choose the folder that holds your models"), from_path(m_root), wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
-        if (dialog.ShowModal() == wxID_OK)
-            set_root(into_path(dialog.GetPath()));
+    m_folder_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { choose_root(); });
+    // Files saved or downloaded while another tab was open are listed when the Library tab comes back.
+    Bind(wxEVT_SHOW, [this](wxShowEvent& event) {
+        event.Skip();
+        if (event.IsShown() && !m_folder.empty() && m_search->GetValue().IsEmpty())
+            CallAfter([this]() {
+                if (!m_folder.empty() && m_search->GetValue().IsEmpty())
+                    show_folder(m_folder);
+            });
     });
     m_refresh_btn->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
         // Models changed on disk get new cache files; the ones in the image list are dropped. Selecting the folder
@@ -690,6 +700,51 @@ void ModelLibraryPane::refresh_if_showing(const fs::path& folder)
     // A new folder under the one on screen (the MakerWorld folder the first time): the tree gets it.
     if (folder.parent_path() == m_folder || folder == m_root / "MakerWorld")
         rebuild_tree(m_folder);
+}
+
+void ModelLibraryPane::choose_root()
+{
+#ifdef __APPLE__
+    // macOS's folder picker shows the files in each folder, greyed out, so a folder is chosen as one.
+    wxDirDialog dialog(this, _L("Choose the folder that holds your models"), from_path(m_root), wxDD_DEFAULT_STYLE | wxDD_DIR_MUST_EXIST);
+    if (dialog.ShowModal() == wxID_OK)
+        set_root(into_path(dialog.GetPath()));
+#else
+    // The Windows and GTK folder pickers hide files, so a folder of models looks empty in them. A file picker shows
+    // the models: picking one in the library shows its folder, and picking one elsewhere makes its folder the library.
+    wxString models;
+    for (const char* ext : MODEL_EXTENSIONS)
+        models += (models.IsEmpty() ? "*" : ";*") + wxString(ext);
+    // TRN File type filters in the file dialog. %s is the list of extensions, such as *.stl;*.3mf.
+    const wxString wildcard = wxString::Format(_L("Models (%s)"), models) + "|" + models + "|" + _L("All files (*.*)") + "|*.*";
+    wxFileDialog dialog(this, _L("Open any model in the folder that holds your models"), from_path(m_root), wxEmptyString,
+                        wildcard, wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+    if (dialog.ShowModal() != wxID_OK)
+        return;
+    const fs::path picked = into_path(dialog.GetPath());
+    const fs::path folder = picked.parent_path();
+    boost::system::error_code ec;
+    const fs::path            relative = m_root.empty() ? fs::path() : fs::relative(folder, m_root, ec);
+    if (!ec && !relative.empty() && relative.begin()->string() != "..") {
+        m_search->ChangeValue(wxEmptyString);
+        select_folder(folder);
+    } else
+        set_root(folder);
+    // The tree's selection event, which fills the grid, may come later.
+    CallAfter([this, picked]() { select_file(picked); });
+#endif
+}
+
+void ModelLibraryPane::select_file(const fs::path& file)
+{
+    for (long i = 0; i < long(m_files.size()); ++i) {
+        if (m_files[size_t(i)] == file) {
+            m_list->SetItemState(i, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED, wxLIST_STATE_SELECTED | wxLIST_STATE_FOCUSED);
+            m_list->EnsureVisible(i);
+            update_buttons();
+            return;
+        }
+    }
 }
 
 void ModelLibraryPane::set_root(const fs::path& root)

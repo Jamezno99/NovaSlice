@@ -11083,6 +11083,12 @@ wxString Plater::priv::get_export_file(GUI::FileType file_type, const wxString& 
         default: break;
     }
 
+    // NovaSlice: a project never saved before is offered the Model Library's folder, so it shows up there.
+    // (Otherwise the dialog opens where the first model was loaded from, such as Downloads.)
+    if (file_type == FT_3MF && !output_file.empty() && get_project_filename(".3mf").IsEmpty())
+        if (const fs::path library = ModelLibrary::library_root(); !library.empty())
+            output_file = library / output_file.filename();
+
     std::string out_dir = (boost::filesystem::path(output_file).parent_path()).string();
 
     wxFileDialog dlg(q, dlg_title,
@@ -17056,6 +17062,8 @@ int Plater::save_project(bool saveAs, const wxString& path)
     }
 
     Slic3r::remove_backup(model(), false);
+    // NovaSlice: the Model Library lists the saved project when it is in the folder on screen.
+    ModelLibrary::instance().file_added(into_path(filename));
 
     p->set_project_filename(filename);
     BOOST_LOG_TRIVIAL(trace) << __FUNCTION__ << __LINE__ << " call set_project_filename: " << filename;

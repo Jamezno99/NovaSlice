@@ -5401,11 +5401,24 @@ void GLCanvas3D::on_mouse_wheel(wxMouseEvent& evt)
         _update_camera_zoom(delta);
     }
     else {
-        auto cnv_size = get_canvas_size();
-        float z{0.f};
-        auto screen_center_3d_pos = _mouse_to_3d({ cnv_size.get_width() * 0.5, cnv_size.get_height() * 0.5 }, &z);
-        auto mouse_3d_pos = _mouse_to_3d({evt.GetX(), evt.GetY()}, &z);
-        Vec3d displacement = mouse_3d_pos - screen_center_3d_pos;
+        // NovaSlice: the spot under the mouse (on a model, else on the bed's plane) stays under it. The camera pans
+        // in its view plane to put that spot on the screen's centre, zooms, then pans back by the zoomed distance.
+        // Taking the pan at the spot's own depth makes this hold for the perspective camera too, where a pan worked
+        // out on the near plane is far too small.
+        const Camera&     camera = wxGetApp().plater()->get_camera();
+        const Transform3d view   = camera.get_view_matrix();
+        const Vec3d       spot   = _mouse_to_3d({evt.GetX(), evt.GetY()});
+        Vec3d             displacement = Vec3d::Zero();
+        const Vec3d       spot_in_view = view * spot;
+        if (spot.allFinite() && spot_in_view.z() < 0.0) {
+            displacement = view.linear().transpose() * Vec3d(spot_in_view.x(), spot_in_view.y(), 0.0);
+        } else {
+            // Nothing under the mouse (the bed's plane seen edge on): the near-plane pan.
+            auto  cnv_size = get_canvas_size();
+            float z{0.f};
+            displacement = _mouse_to_3d({evt.GetX(), evt.GetY()}, &z) -
+                           _mouse_to_3d({cnv_size.get_width() * 0.5, cnv_size.get_height() * 0.5}, &z);
+        }
 
         wxGetApp().plater()->get_camera().translate(displacement);
         auto origin_zoom = wxGetApp().plater()->get_camera().get_zoom();
